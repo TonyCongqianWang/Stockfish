@@ -106,7 +106,8 @@ affine_transform_non_ssse3(i32* output, const i8* weights, const i32* biases, co
         #endif
     }
     #else
-    std::memcpy(output, biases, sizeof(i32) * OutputDimensions);
+    if (output != biases)
+        std::memcpy(output, biases, sizeof(i32) * OutputDimensions);
 
     // Traverse weights in transpose order to take advantage of input sparsity
     for (IndexType i = 0; i < InputDimensions; ++i)
@@ -122,7 +123,7 @@ affine_transform_non_ssse3(i32* output, const i8* weights, const i32* biases, co
 
 #endif  // !ENABLE_SEQ_OPT
 
-template<IndexType InDims, IndexType OutDims>
+template<IndexType InDims, IndexType OutDims, bool HasBias = true, bool PackedActivations = true>
 class AffineTransform {
    public:
     // Input/output type
@@ -156,13 +157,16 @@ class AffineTransform {
         // At load time, pre-permute the weights to match the per-128-bit-lane interleaving that
         // the previous layer produces, either via SqrClippedReLU::propagate_pair() or via the
         // separate SqrClippedReLU/ClippedReLU propagate() calls, so no shuffle is needed at runtime.
-        const IndexType block = inputIndex / 32;
-        const IndexType chunk = (inputIndex % 32) / 4;
+        if constexpr (PackedActivations)
+        {
+            const IndexType block = inputIndex / 32;
+            const IndexType chunk = (inputIndex % 32) / 4;
     #if defined(USE_AVX512)
-        inputIndex = block * 32 + ((chunk % 4) * 2 + chunk / 4) * 4 + inputIndex % 4;
+            inputIndex = block * 32 + ((chunk % 4) * 2 + chunk / 4) * 4 + inputIndex % 4;
     #else
-        inputIndex = block * 32 + ((chunk % 2) * 4 + chunk / 2) * 4 + inputIndex % 4;
+            inputIndex = block * 32 + ((chunk % 2) * 4 + chunk / 2) * 4 + inputIndex % 4;
     #endif
+        }
 #endif
         return inputIndex / 4 * OutputDimensions * 4 + i / PaddedInputDimensions * 4
              + inputIndex % 4;
@@ -178,7 +182,8 @@ class AffineTransform {
 
     // Read network parameters
     bool read_parameters(std::istream& stream) {
-        read_little_endian<BiasType>(stream, biases, OutputDimensions);
+        if constexpr (HasBias)
+            read_little_endian<BiasType>(stream, biases, OutputDimensions);
         for (IndexType i = 0; i < OutputDimensions * PaddedInputDimensions; ++i)
             weights[get_weight_index(i)] = read_little_endian<WeightType>(stream);
 
@@ -187,7 +192,8 @@ class AffineTransform {
 
     // Write network parameters
     bool write_parameters(std::ostream& stream) const {
-        write_little_endian<BiasType>(stream, biases, OutputDimensions);
+        if constexpr (HasBias)
+            write_little_endian<BiasType>(stream, biases, OutputDimensions);
 
         for (IndexType i = 0; i < OutputDimensions * PaddedInputDimensions; ++i)
             write_little_endian<WeightType>(stream, weights[get_weight_index(i)]);
@@ -197,14 +203,18 @@ class AffineTransform {
 
     usize get_content_hash() const {
         usize h = 0;
-        hash_combine(h, get_raw_data_hash(biases));
+        if constexpr (HasBias)
+            hash_combine(h, get_raw_data_hash(biases));
         hash_combine(h, get_raw_data_hash(weights));
         hash_combine(h, get_hash_value(0));
         return h;
     }
 
     // Forward propagation
+    template<bool Accumulate = false>
     void propagate(const InputType* input, OutputType* output) const {
+        static_assert(!Accumulate || !HasBias);
+        const auto* initial = Accumulate ? output : bias_data();
 
 #ifdef ENABLE_SEQ_OPT
 
@@ -262,7 +272,7 @@ class AffineTransform {
             constexpr IndexType NumRegs = NumAccums;
     #endif
 
-            const vec_t* biasvec = reinterpret_cast<const vec_t*>(biases);
+            const vec_t* biasvec = reinterpret_cast<const vec_t*>(initial);
             vec_t        acc[NumRegs];
             UNROLLED_FOR (IndexType k = 0; k < NumAccums; ++k)
                 acc[k] = biasvec[k];
@@ -358,7 +368,7 @@ class AffineTransform {
                 const vec_t in = inputVector[j];
                 vec_add_dpbusd_32(sum0, in, row0[j]);
             }
-            output[0] = vec_hadd(sum0, biases[0]);
+            output[0] = vec_hadd(sum0, initial[0]);
 
     #undef vec_setzero
     #undef vec_add_dpbusd_32
@@ -377,7 +387,7 @@ class AffineTransform {
             { \
                 vint8##m1##_t  w    = __riscv_vle8_v_i8##m1(wIt, vl); \
                 vint16##m2##_t prod = __riscv_vwmulsu(w, in, vl); \
-                output[i]           = biases[i] + __riscv_vmv_x(__riscv_vwredsum(prod, zero, vl)); \
+                output[i]           = initial[i] + __riscv_vmv_x(__riscv_vwredsum(prod, zero, vl)); \
             } \
         } while (0)
 
@@ -401,7 +411,7 @@ class AffineTransform {
                     vint16m4_t prod = __riscv_vwmulsu(w, in, vl);
                     sum             = __riscv_vwredsum(prod, sum, vl);
                 }
-                output[i] = biases[i] + __riscv_vmv_x(sum);
+                output[i] = initial[i] + __riscv_vmv_x(sum);
             }
         }
 
@@ -409,7 +419,7 @@ class AffineTransform {
 #else
         // Use old implementation for the other architectures.
         affine_transform_non_ssse3<InputDimensions, PaddedInputDimensions, OutputDimensions>(
-          output, weights, biases, input);
+          output, weights, initial, input);
 #endif
     }
 
@@ -417,7 +427,17 @@ class AffineTransform {
     using BiasType   = OutputType;
     using WeightType = i8;
 
-    alignas(CacheLineSize) BiasType biases[OutputDimensions];
+    const BiasType* bias_data() const {
+        if constexpr (HasBias)
+            return biases;
+        else
+        {
+            alignas(CacheLineSize) static constexpr BiasType zero[OutputDimensions]{};
+            return zero;
+        }
+    }
+
+    alignas(CacheLineSize) BiasType biases[HasBias ? OutputDimensions : 1]{};
     alignas(CacheLineSize) WeightType weights[OutputDimensions * PaddedInputDimensions];
 };
 
