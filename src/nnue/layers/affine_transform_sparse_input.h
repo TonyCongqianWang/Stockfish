@@ -40,7 +40,7 @@
 namespace Stockfish::Eval::NNUE::Layers {
 
 // Sparse input implementation
-template<IndexType InDims, IndexType OutDims>
+template<IndexType InDims, IndexType OutDims, bool HasBias = true>
 class AffineTransformSparseInput {
    public:
     // Input/output type
@@ -95,7 +95,8 @@ class AffineTransformSparseInput {
 
     // Read network parameters
     bool read_parameters(std::istream& stream) {
-        read_little_endian<BiasType>(stream, biases, OutputDimensions);
+        if constexpr (HasBias)
+            read_little_endian<BiasType>(stream, biases, OutputDimensions);
         for (IndexType i = 0; i < OutputDimensions * PaddedInputDimensions; ++i)
             weights[get_weight_index(i)] = read_little_endian<WeightType>(stream);
 
@@ -104,7 +105,8 @@ class AffineTransformSparseInput {
 
     // Write network parameters
     bool write_parameters(std::ostream& stream) const {
-        write_little_endian<BiasType>(stream, biases, OutputDimensions);
+        if constexpr (HasBias)
+            write_little_endian<BiasType>(stream, biases, OutputDimensions);
 
         for (IndexType i = 0; i < OutputDimensions * PaddedInputDimensions; ++i)
             write_little_endian<WeightType>(stream, weights[get_weight_index(i)]);
@@ -114,7 +116,8 @@ class AffineTransformSparseInput {
 
     usize get_content_hash() const {
         usize h = 0;
-        hash_combine(h, get_raw_data_hash(biases));
+        if constexpr (HasBias)
+            hash_combine(h, get_raw_data_hash(biases));
         hash_combine(h, get_raw_data_hash(weights));
         hash_combine(h, get_hash_value(0));
         return h;
@@ -186,7 +189,7 @@ class AffineTransformSparseInput {
           NumAccums;
     #endif
 
-        const outvec_t* biasvec = reinterpret_cast<const outvec_t*>(biases);
+        const outvec_t* biasvec = reinterpret_cast<const outvec_t*>(bias_data());
         outvec_t        acc[NumRegs];
         UNROLLED_FOR (IndexType k = 0; k < NumAccums; ++k)
             acc[k] = biasvec[k];
@@ -388,7 +391,7 @@ class AffineTransformSparseInput {
         const __m128i zero = _mm_setzero_si128();
         __m128i       acc[OutputDimensions / 4];
         for (IndexType o = 0; o < OutputDimensions / 4; ++o)
-            acc[o] = _mm_load_si128(reinterpret_cast<const __m128i*>(biases) + o);
+            acc[o] = _mm_load_si128(reinterpret_cast<const __m128i*>(bias_data()) + o);
 
         for (IndexType base = 0; base < InputDimensions; base += 32)
         {
@@ -422,7 +425,7 @@ class AffineTransformSparseInput {
         do \
         { \
             usize          vl  = OutputDimensions; \
-            vint32##m4##_t acc = __riscv_vle32_v_i32##m4(biases, vl); \
+            vint32##m4##_t acc = __riscv_vle32_v_i32##m4(bias_data(), vl); \
             IndexType      i   = 0; \
             for (; i + 2 <= nnzInfo.count; i += 2) \
             { \
@@ -464,7 +467,7 @@ class AffineTransformSparseInput {
 #else
         // Use dense implementation for the other architectures.
         affine_transform_non_ssse3<InputDimensions, PaddedInputDimensions, OutputDimensions>(
-          output, weights, biases, input);
+          output, weights, bias_data(), input);
 #endif
     }
 
@@ -472,7 +475,17 @@ class AffineTransformSparseInput {
     using BiasType   = OutputType;
     using WeightType = i8;
 
-    alignas(CacheLineSize) BiasType biases[OutputDimensions];
+    const BiasType* bias_data() const {
+        if constexpr (HasBias)
+            return biases;
+        else
+        {
+            alignas(CacheLineSize) static constexpr BiasType zero[OutputDimensions]{};
+            return zero;
+        }
+    }
+
+    alignas(CacheLineSize) BiasType biases[HasBias ? OutputDimensions : 1]{};
     alignas(CacheLineSize) WeightType weights[OutputDimensions * PaddedInputDimensions];
 };
 
