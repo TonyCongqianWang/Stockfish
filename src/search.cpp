@@ -741,6 +741,18 @@ Value Search::Worker::search(
     // Limit the depth if extensions made it too large
     depth = std::min(depth, MAX_PLY - 1);
 
+    // On every return, keep only 7/8 of the ttMoveHistory change made inside
+    // this node's subtree, so observations fade as they propagate upwards.
+    struct TTMoveHistoryScope {
+        TTMoveHistory& h;
+        const int      before;
+        const bool     active;
+        ~TTMoveHistoryScope() {
+            if (active)
+                h = i16(before + (h - before) * 7 / 8);
+        }
+    } ttmhScope{ttMoveHistory, ttMoveHistory, !rootNode};
+
     // Check if we have an upcoming move that draws by repetition
     if (!rootNode && alpha < VALUE_DRAW && pos.upcoming_repetition(ss->ply))
     {
