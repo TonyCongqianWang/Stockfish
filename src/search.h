@@ -335,8 +335,9 @@ class Worker {
     CapturePieceToHistory           captureHistory;
     CorrectionHistory<Continuation> continuationCorrectionHistory;
 
-    TTMoveHistory    ttMoveHistory;
-    SharedHistories& sharedHistory;
+    TTMoveHistory           ttMoveHistory;
+    BoundReliabilityHistory boundReliabilityHistory;
+    SharedHistories&        sharedHistory;
     ContinuationHistory (&continuationHistory)[2][2];
 
    private:

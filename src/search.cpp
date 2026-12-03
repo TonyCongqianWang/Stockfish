@@ -716,6 +716,7 @@ void Search::Worker::clear() {
                         h.fill(-553);
 
     ttMoveHistory = -40;
+    boundReliabilityHistory.fill(0);
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -876,6 +877,14 @@ Value Search::Worker::search(
         depth++;
     if (priorReduction >= 2 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > 166)
         depth--;
+
+    // Hindsight extension for reduced expected CUT nodes whose pawn structure
+    // has a history of shallow fail-high predictions being refuted at greater
+    // depth. A false fail high here would make the parent discard the move
+    // without a re-search, so restore one ply of the prior reduction.
+    if (!PvNode && cutNode && !excludedMove && priorReduction >= 2
+        && bound_reliability_entry(boundReliabilityHistory, pos)[0] < -512)
+        depth++;
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
@@ -1652,6 +1661,30 @@ moves_loop:  // When in check, search starts here
     // opponent move is probably good and the new position is added to the search tree.
     if (bestValue <= alpha)
         ss->ttPv = ss->ttPv || (ss - 1)->ttPv;
+
+    // Update the bound reliability history: did the shallow TT bound obtained
+    // at the initial probe correctly predict whether this deeper null-window
+    // search fails high or low? Only genuine depth increases are used, and
+    // decisive values are excluded. Confirmations get a small bonus and
+    // contradictions a large penalty, balanced so that the average observed
+    // contradiction rate (about 8% for lower and 14% for upper bounds) is
+    // neutral.
+    if (!PvNode && !excludedMove && moveCount && depth > ttData.depth && ttData.depth > DEPTH_QS
+        && is_valid(ttData.value) && !is_decisive(ttData.value) && !is_decisive(bestValue)
+        && !is_decisive(beta))
+    {
+        const bool oldFailHigh = (ttData.bound & BOUND_LOWER) && ttData.value >= beta;
+        const bool oldFailLow  = (ttData.bound & BOUND_UPPER) && ttData.value < beta;
+
+        if (oldFailHigh || oldFailLow)
+        {
+            const bool contradicted = oldFailHigh != (bestValue >= beta);
+            bound_reliability_entry(boundReliabilityHistory, pos)[oldFailLow]
+              << (contradicted  ? -320
+                  : oldFailHigh ? 28
+                                : 52);
+        }
+    }
 
     // Step 24. Write gathered information in transposition table. Note that the
     // static evaluation is saved as it was before correction history.

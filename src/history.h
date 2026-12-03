@@ -194,6 +194,26 @@ using CorrectionHistory = typename Detail::CorrHistTypedef<T>::type;
 
 using TTMoveHistory = StatsEntry<i16, 8192>;
 
+// BoundReliabilityHistory records how reliably shallow search bounds predict the
+// cutoff decision of a later, deeper search of the same position relative to the
+// same null window. It is addressed by [side to move][pawn structure][bound],
+// where bound 0 tracks lower bounds (fail-high predictions) and bound 1 tracks
+// upper bounds (fail-low predictions). Values are learned relative to the
+// average contradiction rate, so 0 means "as reliable as usual" and negative
+// values mean "contradicted more often than usual".
+constexpr int BOUND_RELIABILITY_SIZE  = 16384;  // has to be a power of 2
+constexpr int BOUND_RELIABILITY_LIMIT = 1024;
+
+static_assert((BOUND_RELIABILITY_SIZE & (BOUND_RELIABILITY_SIZE - 1)) == 0,
+              "BOUND_RELIABILITY_SIZE has to be a power of 2");
+
+using BoundReliabilityHistory =
+  Stats<i16, BOUND_RELIABILITY_LIMIT, COLOR_NB, BOUND_RELIABILITY_SIZE, 2>;
+
+inline auto& bound_reliability_entry(BoundReliabilityHistory& h, const Position& pos) {
+    return h[pos.side_to_move()][(pos.pawn_key() >> 1) & (BOUND_RELIABILITY_SIZE - 1)];
+}
+
 struct ContinuationHistoryBlock {
     ContinuationHistory table[2][2];
 };
