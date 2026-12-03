@@ -28,14 +28,19 @@
 
 namespace Stockfish::Eval::NNUE {
 
-template<IndexType Inputs, IndexType Width>
+template<IndexType Inputs, IndexType Width, int Depth = 4>
 struct ResidualArchitecture {
     static_assert(Width == 16 || Width == 32);
-    static constexpr auto       TransformedFeatureDimensions = Inputs;
-    static constexpr std::array HiddenDimensions{Width, Width, Width, Width};
-    static constexpr int        Depth           = 4;
-    static constexpr int        ScaleBits       = WeightScaleBits + 1;
-    static constexpr IndexType  ActivationWidth = Width * 2;
+    static constexpr auto TransformedFeatureDimensions = Inputs;
+    static_assert(Depth >= 2);
+    static constexpr auto HiddenDimensions = [] {
+        std::array<IndexType, Depth> sizes{};
+        for (auto& size : sizes)
+            size = Width;
+        return sizes;
+    }();
+    static constexpr int       ScaleBits       = WeightScaleBits + 1;
+    static constexpr IndexType ActivationWidth = Width * 2;
 
 #if defined(USE_PAIR_ACTIVATIONS)
     static constexpr bool PackedActivations = true;

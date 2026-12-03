@@ -40,7 +40,7 @@ constexpr IndexType L1 = 1024;
 constexpr IndexType RawLayerStacks = 192;
 constexpr IndexType LayerStacks    = RawLayerStacks;
 
-using NetworkArchitecture = ResidualArchitecture<L1, 16>;
+using NetworkArchitecture = ResidualArchitecture<L1, 16, 6>;
 
 }  // namespace Stockfish::Eval::NNUE
 
