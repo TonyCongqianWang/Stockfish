@@ -715,7 +715,7 @@ void Search::Worker::clear() {
                     for (auto& h : to)
                         h.fill(-553);
 
-    ttMoveHistory = -40;
+    ttMoveHistory.fill(-40);
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -1125,6 +1125,9 @@ Value Search::Worker::search(
 
 moves_loop:  // When in check, search starts here
 
+    // Fixed before any in-loop depth change so reads and updates share one slot
+    const int ttmhIdx = std::min(int(depth), 15);
+
     // Step 13. A small ProbCut idea
     probCutBeta = beta + 404;
     if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
@@ -1284,7 +1287,8 @@ moves_loop:  // When in check, search starts here
             {
                 int corrValAdj   = std::abs(correctionValue) / 201447;
                 int doubleMargin = -2 + 191 * PvNode - 161 * !ttCapture - corrValAdj
-                                 - 383 * ttMoveHistory / 32768 - (ss->ply > rootDepth) * 37;
+                                 - 383 * ttMoveHistory[ttmhIdx] / 32768
+                                 - (ss->ply > rootDepth) * 37;
                 int tripleMargin = 70 + 267 * PvNode - 198 * !ttCapture + 79 * ss->ttPv - corrValAdj
                                  - (ss->ply > rootDepth) * 42;
 
@@ -1302,7 +1306,7 @@ moves_loop:  // When in check, search starts here
             // subtree by returning a softbound.
             else if (value >= beta && !is_decisive(value))
             {
-                ttMoveHistory << -396 - 102 * depth;
+                ttMoveHistory[ttmhIdx] << -396 - 102 * depth;
 
                 if (!ss->inCheck && value > ss->staticEval)
                 {
@@ -1605,7 +1609,7 @@ moves_loop:  // When in check, search starts here
         update_all_stats(pos, ss, *this, bestMove, prevSq, quietsSearched, capturesSearched,
                          depth + (!ss->inCheck && ss->staticEval <= bestValue), ttData.move);
         if (!PvNode)
-            ttMoveHistory << (bestMove == ttData.move ? 948 : -786);
+            ttMoveHistory[ttmhIdx] << (bestMove == ttData.move ? 948 : -786);
     }
 
     // Bonus for the prior quiet move that caused the fail low
