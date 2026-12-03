@@ -35,12 +35,12 @@ using PairFeatureSet   = Features::PP_3Wide;
 using PSQFeatureSet    = Features::K32H3;
 
 // Number of input feature dimensions after conversion
-constexpr IndexType L1 = 1024;
+constexpr IndexType L1 = 1280;
 
 constexpr IndexType RawLayerStacks = 192;
 constexpr IndexType LayerStacks    = RawLayerStacks;
 
-using NetworkArchitecture = ResidualArchitecture<L1, 16>;
+using NetworkArchitecture = ResidualArchitecture<L1, 16, 4>;
 
 }  // namespace Stockfish::Eval::NNUE
 
