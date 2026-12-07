@@ -395,8 +395,9 @@ bool Search::Worker::iterative_deepening() {
             {
                 // Adjust the effective depth searched, but ensure at least one
                 // effective increment for every four searchAgain steps (see issue #2717).
+                Depth failHighAdjustment = failedHighCnt > 0 ? 2 : 0;
                 Depth adjustedDepth =
-                  std::max(1, rootDepth - failedHighCnt - 3 * (searchAgainCounter + 1) / 4);
+                  std::max(1, rootDepth - failHighAdjustment - 3 * (searchAgainCounter + 1) / 4);
                 bestValue = search<Root>(rootPos, ss, alpha, beta, adjustedDepth, false);
 
                 // Bring the best move to the front. It is critical that sorting
@@ -434,7 +435,7 @@ bool Search::Worker::iterative_deepening() {
                 else if (bestValue >= beta)
                 {
                     alpha = std::max(beta - delta, alpha);
-                    beta  = std::min(bestValue + delta, VALUE_INFINITE);
+                    beta  = std::min(bestValue + delta + delta * failedHighCnt / 2, VALUE_INFINITE);
                     ++failedHighCnt;
                 }
                 else
