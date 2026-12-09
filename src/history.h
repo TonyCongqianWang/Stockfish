@@ -201,7 +201,7 @@ using UnifiedCorrectionHistory =
 template<CorrHistType T>
 using CorrectionHistory = typename Detail::CorrHistTypedef<T>::type;
 
-using TTMoveHistory = StatsEntry<i16, 8192>;
+using TTMoveHistory = Stats<i16, 8192, MAX_PLY>;
 
 struct ContinuationHistoryBlock {
     ContinuationHistory table[2][2];

@@ -335,6 +335,18 @@ bool Search::Worker::iterative_deepening() {
 
     lowPlyHistory.fill(105);
 
+    // Keep ttMoveHistory aligned to game ply: if the root advanced by `shift`
+    // plies, entry i now describes what was previously entry i + shift.
+    int shift = rootPos.game_ply() - ttMoveHistoryRootPly;
+    if (ttMoveHistoryRootPly >= 0 && shift > 0 && shift < MAX_PLY)
+    {
+        for (int i = 0; i + shift < MAX_PLY; ++i)
+            ttMoveHistory[i] = ttMoveHistory[i + shift];
+        for (int i = MAX_PLY - shift; i < MAX_PLY; ++i)
+            ttMoveHistory[i] = -40;
+    }
+    ttMoveHistoryRootPly = rootPos.game_ply();
+
     for (Color c : {WHITE, BLACK})
         for (int i = 0; i < UINT_16_HISTORY_SIZE; i++)
             mainHistory[c][i] = mainHistory[c][i] * 720 / 1024;
@@ -755,7 +767,8 @@ void Search::Worker::clear() {
                     for (auto& h : to)
                         h.fill(-553);
 
-    ttMoveHistory = -40;
+    ttMoveHistory.fill(-40);
+    ttMoveHistoryRootPly = -1;
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -1323,7 +1336,8 @@ moves_loop:  // When in check, search starts here
             {
                 int corrValAdj   = std::abs(correctionValue) / 201447;
                 int doubleMargin = -2 + 191 * PvNode - 161 * !ttCapture - corrValAdj
-                                 - 383 * ttMoveHistory / 32768 - (ss->ply > rootDepth) * 37;
+                                 - 383 * ttMoveHistory[ss->ply] / 32768
+                                 - (ss->ply > rootDepth) * 37;
                 int tripleMargin = 70 + 267 * PvNode - 198 * !ttCapture + 79 * ss->ttPv - corrValAdj
                                  - (ss->ply > rootDepth) * 42;
 
@@ -1341,7 +1355,7 @@ moves_loop:  // When in check, search starts here
             // subtree by returning a softbound.
             else if (value >= beta && !is_decisive(value))
             {
-                ttMoveHistory << -396 - 102 * depth;
+                ttMoveHistory[ss->ply] << -396 - 102 * depth;
 
                 if (!ss->inCheck && value > ss->staticEval)
                 {
@@ -1640,7 +1654,7 @@ moves_loop:  // When in check, search starts here
         update_all_stats(pos, ss, *this, bestMove, prevSq, quietsSearched, capturesSearched,
                          depth + (!ss->inCheck && ss->staticEval <= bestValue), ttData.move);
         if (!PvNode)
-            ttMoveHistory << (bestMove == ttData.move ? 948 : -786);
+            ttMoveHistory[ss->ply] << (bestMove == ttData.move ? 948 : -786);
     }
 
     // Bonus for the prior quiet move that caused the fail low

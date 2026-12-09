@@ -339,6 +339,7 @@ class Worker {
     CorrectionHistory<Continuation> continuationCorrectionHistory;
 
     TTMoveHistory    ttMoveHistory;
+    int              ttMoveHistoryRootPly;
     SharedHistories& sharedHistory;
     ContinuationHistory (&continuationHistory)[2][2];
 
