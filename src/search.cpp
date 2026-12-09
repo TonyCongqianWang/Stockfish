@@ -156,6 +156,16 @@ void update_all_stats(const Position& pos,
                       Depth           depth,
                       Move            ttMove);
 
+// Update ttMoveHistory at the given ply, and with a quarter of the bonus at
+// the neighbouring plies with the same side to move.
+void update_tt_move_history(TTMoveHistory& h, int ply, int bonus) {
+    h[ply] << bonus;
+    if (ply >= 2)
+        h[ply - 2] << bonus / 4;
+    if (ply + 2 < MAX_PLY)
+        h[ply + 2] << bonus / 4;
+}
+
 // Detect shuffling moves in order to limit search explosions. This code was
 // added in #6447 as non-regression, and so its parameters should not be tuned.
 bool is_shuffling(Move move, Stack* const ss, const Position& pos) {
@@ -1355,7 +1365,7 @@ moves_loop:  // When in check, search starts here
             // subtree by returning a softbound.
             else if (value >= beta && !is_decisive(value))
             {
-                ttMoveHistory[ss->ply] << -396 - 102 * depth;
+                update_tt_move_history(ttMoveHistory, ss->ply, -396 - 102 * depth);
 
                 if (!ss->inCheck && value > ss->staticEval)
                 {
@@ -1654,7 +1664,7 @@ moves_loop:  // When in check, search starts here
         update_all_stats(pos, ss, *this, bestMove, prevSq, quietsSearched, capturesSearched,
                          depth + (!ss->inCheck && ss->staticEval <= bestValue), ttData.move);
         if (!PvNode)
-            ttMoveHistory[ss->ply] << (bestMove == ttData.move ? 948 : -786);
+            update_tt_move_history(ttMoveHistory, ss->ply, bestMove == ttData.move ? 948 : -786);
     }
 
     // Bonus for the prior quiet move that caused the fail low
