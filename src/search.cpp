@@ -382,14 +382,23 @@ bool Search::Worker::iterative_deepening() {
             // Reset UCI info selDepth for each depth and each PV line
             selDepth = 0;
 
-            // Reset aspiration window starting size
-            delta     = 5 + threadIdx % 8 + std::abs(rootMoves[pvIdx].meanSquaredScore) / 11172;
-            Value avg = rootMoves[pvIdx].averageScore;
-            alpha     = std::max(avg - delta, -VALUE_INFINITE);
-            beta      = std::min(avg + delta, VALUE_INFINITE);
+            // Center the aspiration window on the previous iteration's score, if available.
+            delta = 5 + threadIdx % 8 + std::abs(rootMoves[pvIdx].meanSquaredScore) / 11172;
 
-            seekMate = rootMoves[pvIdx].previousScore != -VALUE_INFINITE
-                    && std::abs(rootMoves[pvIdx].previousScore) >= seekMateThreshold;
+            Value previousScore = rootMoves[pvIdx].previousScore;
+            if (previousScore == -VALUE_INFINITE)
+            {
+                alpha = -VALUE_INFINITE;
+                beta  = VALUE_INFINITE;
+            }
+            else
+            {
+                alpha = std::max(previousScore - delta, -VALUE_INFINITE);
+                beta  = std::min(previousScore + delta, VALUE_INFINITE);
+            }
+
+            seekMate =
+              previousScore != -VALUE_INFINITE && std::abs(previousScore) >= seekMateThreshold;
 
             // Start with a small aspiration window and, in the case of a fail
             // high/low, enlarge the window progressively.
