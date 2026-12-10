@@ -255,8 +255,7 @@ void Search::Worker::start_searching() {
     if (!limits.depth && !skill.enabled())
         bestThread = threads.get_best_thread()->worker.get();
 
-    main_manager()->bestPreviousScore        = bestThread->rootMoves[0].score;
-    main_manager()->bestPreviousAverageScore = bestThread->rootMoves[0].averageScore;
+    main_manager()->bestPreviousScore = bestThread->rootMoves[0].score;
 
     if (bestThread->rootMoves[0].pv.size() == 1
         && bestThread->rootMoves[0].extract_ponder_from_tt(tt, rootPos))
@@ -610,7 +609,7 @@ bool Search::Worker::iterative_deepening() {
             u64 nodesEffort = rootMoves[0].effort * 100000 / std::max(u64(1), totalEffort);
 
             double fallingEval =
-              (11.48 + 2.30 * (mainThread->bestPreviousAverageScore - rootMoves[0].score)
+              (11.48 + 2.30 * (mainThread->bestPreviousScore - rootMoves[0].score)
                + 1.1 * (mainThread->iterValue[iterIdx] - rootMoves[0].score))
               / 100.0;
             fallingEval = std::clamp(fallingEval, 0.576, 1.728);
@@ -1530,24 +1529,18 @@ moves_loop:  // When in check, search starts here
             constexpr u64 ChiNumerator   = 3;
             constexpr u64 ChiDenominator = 2;   // Chi = 3/2 = 1.5
             constexpr u64 MinWeight      = 12;  // 37.5% minimum weight
-            constexpr u64 MaxWeight      = 24;  // 75% maximum weight
+            constexpr u64 MaxWeight      = 16;  // 50% maximum weight
 
-            u64 w     = std::clamp((Scale * N * ChiDenominator)
-                                     / (N * ChiDenominator + ChiNumerator * E_prev),
-                                   MinWeight, MaxWeight);
-            u64 w_mss = std::min(w, u64(16));
-            i64 v2    = i64(value) * std::abs(value);
-
-            if (rm.averageScore == -VALUE_INFINITE)
-                rm.averageScore = value;
-            else
-                rm.averageScore = Value((value * w + rm.averageScore * (Scale - w)) / Scale);
+            u64 w  = std::clamp((Scale * N * ChiDenominator)
+                                  / (N * ChiDenominator + ChiNumerator * E_prev),
+                                MinWeight, MaxWeight);
+            i64 v2 = i64(value) * std::abs(value);
 
             if (rm.meanSquaredScore == -VALUE_INFINITE * VALUE_INFINITE)
                 rm.meanSquaredScore = value * std::abs(value);
             else
                 rm.meanSquaredScore =
-                  Value((v2 * w_mss + int64_t(rm.meanSquaredScore) * (Scale - w_mss)) / Scale);
+                  Value((v2 * w + int64_t(rm.meanSquaredScore) * (Scale - w)) / Scale);
 
             // PV move or new best move?
             if (moveCount == 1 || value > alpha)
