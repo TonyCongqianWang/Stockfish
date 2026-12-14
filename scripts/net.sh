@@ -48,9 +48,17 @@ fetch_network() {
     exit 1
   fi
 
+  # The experimental potential net is also available from the training job.
+  artifact=""
+  if [ "$_filename" = "nn-3721e937d1a9.nnue" ] && [ -n "$sha256sum" ]; then
+    artifact="https://gitlab.com/api/v4/projects/70325215/jobs/18969986803/artifacts/step_8e69a1ef3b9c/$_filename"
+  fi
+
   for url in \
     "https://tests.stockfishchess.org/api/nn/$_filename" \
-    "https://github.com/official-stockfish/networks/raw/master/$_filename"; do
+    "https://github.com/official-stockfish/networks/raw/master/$_filename" \
+    "$artifact"; do
+    [ -n "$url" ] || continue
     echo "Downloading from $url ..."
     if $wget_or_curl "$url" >"$_filename"; then
       if validate_network "$_filename"; then

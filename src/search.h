@@ -31,6 +31,7 @@
 #include <vector>
 #include <cstring>
 
+#include "evaluate.h"
 #include "history.h"
 #include "misc.h"
 #include "nnue/nnue_accumulator.h"
@@ -379,10 +380,11 @@ class Worker {
     RelaxedAtomic<u64> nodes, tbHits, bestMoveChanges;
     int                selDepth, nmpMinPly;
 
-    Position  rootPos;
-    RootMoves rootMoves;
-    Depth     rootDepth;
-    bool      seekMate = false;
+    Position         rootPos;
+    RootMoves        rootMoves;
+    Depth            rootDepth;
+    bool             seekMate = false;
+    Eval::Conversion conversion;
 
     PVMoves lastIterationIdxPV;
 

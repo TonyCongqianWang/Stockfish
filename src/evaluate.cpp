@@ -55,10 +55,23 @@ static Value scale_evaluation(Value nnue, const Position& pos) {
 Value Eval::evaluate(const Eval::NNUE::Network&     network,
                      const Position&                pos,
                      Eval::NNUE::AccumulatorStack&  accumulators,
-                     Eval::NNUE::AccumulatorCaches& caches) {
+                     Eval::NNUE::AccumulatorCaches& caches,
+                     const Conversion&              conversion) {
 
     assert(!pos.checkers());
-    Value nnue = network.evaluate(pos, accumulators, caches);
+    NNUE::Potential heads;
+    const bool      converting = conversion.winner != COLOR_NB;
+    Value nnue = network.evaluate(pos, accumulators, caches, converting ? &heads : nullptr);
+    if (converting)
+    {
+        // The lower residual is signed. A more negative value penalizes the
+        // winner. From the loser's perspective the two bounds swap and negate.
+        const bool winning = pos.side_to_move() == conversion.winner;
+        if (conversion.downsideDivisor)
+            nnue += (winning ? heads.lower : heads.upper) / conversion.downsideDivisor;
+        if (conversion.upsideDivisor)
+            nnue += (winning ? heads.upper : heads.lower) / conversion.upsideDivisor;
+    }
     return scale_evaluation(nnue, pos);
 }
 

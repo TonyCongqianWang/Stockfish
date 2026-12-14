@@ -49,6 +49,10 @@ constexpr int       L3 = 32;
 constexpr IndexType RawLayerStacks = 192;
 constexpr IndexType LayerStacks    = RawLayerStacks;
 
+struct Potential {
+    i32 upper, lower;
+};
+
 struct NetworkArchitecture {
     static constexpr IndexType TransformedFeatureDimensions = L1;
     static constexpr int       FC_0_OUTPUTS                 = L2;
@@ -61,6 +65,7 @@ struct NetworkArchitecture {
     Layers::SqrClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                          ac_sqr_1;
     Layers::ClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                             ac_1;
     Layers::AffineTransform<FC_0_OUTPUTS * 2 + FC_1_OUTPUTS * 2, 1>                fc_2;
+    decltype(fc_2)                                                                 potential[2];
 
     // Hash value embedded in the evaluation file
     static constexpr u32 get_hash_value() {
@@ -87,7 +92,8 @@ struct NetworkArchitecture {
     }
 
     i32 propagate(const TransformedFeatureType* transformedFeatures,
-                  const NNZInfo<L1>&            nnzInfo) const {
+                  const NNZInfo<L1>&            nnzInfo,
+                  Potential*                    heads = nullptr) const {
         struct alignas(CacheLineSize) Buffer {
             alignas(CacheLineSize) typename decltype(fc_0)::OutputBuffer fc_0_out;
             alignas(CacheLineSize) typename decltype(ac_sqr_0)::OutputType
@@ -130,8 +136,17 @@ struct NetworkArchitecture {
         constexpr i64 denominator =
           static_cast<i64>(HiddenOneVal) * static_cast<i64>(1U << WeightScaleBits) * 2;
 
-        i32 outputValue = static_cast<i32>(static_cast<i64>(fwdOut) * multiplier / denominator);
-        return outputValue;
+        auto toScore = [](i32 raw) {
+            return static_cast<i32>(i64(raw) * multiplier / denominator);
+        };
+        if (heads)
+        {
+            potential[0].propagate(buffer.concat_buffer, buffer.fc_2_out);
+            heads->upper = toScore(buffer.fc_2_out[0]);
+            potential[1].propagate(buffer.concat_buffer, buffer.fc_2_out);
+            heads->lower = toScore(buffer.fc_2_out[0]);
+        }
+        return toScore(fwdOut);
     }
 
     usize get_content_hash() const {
@@ -143,6 +158,8 @@ struct NetworkArchitecture {
         // hash_combine(h, ac_sqr_1.get_content_hash()); TODO
         hash_combine(h, ac_1.get_content_hash());
         hash_combine(h, fc_2.get_content_hash());
+        for (const auto& head : potential)
+            hash_combine(h, head.get_content_hash());
         hash_combine(h, get_hash_value());
         return h;
     }

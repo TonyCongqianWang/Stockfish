@@ -33,7 +33,7 @@ namespace Eval {
 // for the build process (profile-build and fishtest) to work. Do not change the
 // name of the macro or the location where this macro is defined, as it is used
 // in the Makefile/Fishtest.
-#define EvalFileDefaultName "nn-f12a5c2e781c.nnue"
+#define EvalFileDefaultName "nn-3721e937d1a9.nnue"
 
 namespace NNUE {
 class Network;
@@ -43,10 +43,17 @@ class AccumulatorStack;
 
 std::string trace(Position& pos, const Eval::NNUE::Network& network);
 
+struct Conversion {
+    Color winner          = COLOR_NB;
+    int   downsideDivisor = 0;
+    int   upsideDivisor   = 0;
+};
+
 Value evaluate(const NNUE::Network&           network,
                const Position&                pos,
                Eval::NNUE::AccumulatorStack&  accumulators,
-               Eval::NNUE::AccumulatorCaches& caches);
+               Eval::NNUE::AccumulatorCaches& caches,
+               const Conversion&              conversion);
 }  // namespace Eval
 
 }  // namespace Stockfish

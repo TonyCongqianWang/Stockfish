@@ -102,6 +102,14 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
     options.add(  //
       "MultiPV", Option(1, 1, MAX_MOVES));
 
+    // A zero divisor disables that term. Cached scores depend on both settings.
+    auto clearConversionScores = [this](const Option&) {
+        search_clear();
+        return std::nullopt;
+    };
+    options.add("Conversion Downside Divisor", Option(8, 0, 128, clearConversionScores));
+    options.add("Conversion Upside Divisor", Option(16, 0, 128, clearConversionScores));
+
     options.add("Skill Level", Option(20, 0, 20));
 
     options.add("Move Overhead", Option(10, 0, 5000));

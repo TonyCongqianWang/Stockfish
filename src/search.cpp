@@ -339,6 +339,10 @@ bool Search::Worker::iterative_deepening() {
         for (int i = 0; i < UINT_16_HISTORY_SIZE; i++)
             mainHistory[c][i] = mainHistory[c][i] * 720 / 1024;
 
+    const bool hasPotential    = network[numaAccessToken].has_potential();
+    const int  downsideDivisor = options["Conversion Downside Divisor"];
+    const int  upsideDivisor   = options["Conversion Upside Divisor"];
+
     // Iterative deepening loop until requested to stop or the target depth is reached
     while (rootDepth + 1 < MAX_PLY && !threads.stop
            && !(limits.depth && mainThread && rootDepth >= limits.depth))
@@ -347,6 +351,8 @@ bool Search::Worker::iterative_deepening() {
 
         // Do not tune these values. They are not intended for playing strength.
         int seekMateThreshold = 750 + 220000 / (rootDepth * rootDepth);
+
+        const int conversionThreshold = 150 + 22500 / (rootDepth * rootDepth);
 
         // Signal the start of a new iteration
         if (mainThread)
@@ -388,10 +394,21 @@ bool Search::Worker::iterative_deepening() {
             alpha     = std::max(avg - delta, -VALUE_INFINITE);
             beta      = std::min(avg + delta, VALUE_INFINITE);
 
-            seekMate = tbConfig.rootInTB
-                       ? is_decisive(rootMoves[pvIdx].tbScore)
-                       : rootMoves[pvIdx].previousScore != -VALUE_INFINITE
-                           && std::abs(rootMoves[pvIdx].previousScore) >= seekMateThreshold;
+            const Value previous = rootMoves[pvIdx].previousScore;
+            const bool  scored   = std::abs(previous) < VALUE_INFINITE;
+            seekMate             = tbConfig.rootInTB
+                           ? is_decisive(rootMoves[pvIdx].tbScore)
+                           : scored && std::abs(previous) >= seekMateThreshold;
+
+            // Like seekMate, use only this PV's score from the preceding iteration.
+            conversion = {};
+            if (hasPotential && scored && std::abs(previous) >= conversionThreshold
+                && (downsideDivisor || upsideDivisor))
+            {
+                conversion.winner = previous > 0 ? rootPos.side_to_move() : ~rootPos.side_to_move();
+                conversion.downsideDivisor = downsideDivisor;
+                conversion.upsideDivisor   = seekMate ? upsideDivisor : 0;
+            }
 
             // Start with a small aspiration window and, in the case of a fail
             // high/low, enlarge the window progressively.
@@ -1969,7 +1986,8 @@ TimePoint Search::Worker::elapsed() const {
 // Evaluate the current position of the game tree, from the point of view of
 // the side to move.
 Value Search::Worker::evaluate(const Position& pos) {
-    return Eval::evaluate(network[numaAccessToken], pos, accumulatorStack, refreshTable);
+    return Eval::evaluate(network[numaAccessToken], pos, accumulatorStack, refreshTable,
+                          conversion);
 }
 
 namespace {

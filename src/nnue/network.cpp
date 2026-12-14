@@ -141,7 +141,8 @@ int Network::layer_stack(const Position& pos) const {
 
 Value Network::evaluate(const Position&    pos,
                         AccumulatorStack&  accumulatorStack,
-                        AccumulatorCaches& cache) const {
+                        AccumulatorCaches& cache,
+                        Potential*         heads) const {
 
     constexpr u64 alignment = CacheLineSize;
 
@@ -154,7 +155,7 @@ Value Network::evaluate(const Position&    pos,
     const int bucket = layer_stack(pos);
 
     featureTransformer.transform(pos, accumulatorStack, cache, transformedFeatures, nnzInfo);
-    const auto positional = network[bucket].propagate(transformedFeatures, nnzInfo);
+    const auto positional = network[bucket].propagate(transformedFeatures, nnzInfo, heads);
     return static_cast<Value>(positional);
 }
 
@@ -288,6 +289,7 @@ usize Network::get_content_hash() const {
         return 0;
 
     usize h = 0;
+    hash_combine(h, hasPotential);
     hash_combine(h, featureTransformer);
     for (const u16 f : layerStackFallback)
         hash_combine(h, f);
@@ -357,7 +359,28 @@ bool Network::read_parameters(std::istream& stream, std::string& netDescription)
     for (usize i = 0; i < storedLayerStacks; ++i)
         if (!Detail::read_parameters(stream, network[i]))
             return false;
-    return stream && stream.peek() == std::ios::traits_type::eof();
+    if (!stream)
+        return false;
+
+    // Embedded and legacy nets have no potential heads.
+    hasPotential = false;
+    if (stream.peek() == std::ios::traits_type::eof())
+    {
+        for (usize i = 0; i < storedLayerStacks; ++i)
+            for (auto& head : network[i].potential)
+                head = {};
+        return stream.eof() && !stream.bad();
+    }
+
+    char marker[4];
+    if (!stream.read(marker, sizeof(marker)) || std::string_view(marker, sizeof(marker)) != "POT2")
+        return false;
+    for (usize i = 0; i < storedLayerStacks; ++i)
+        for (auto& head : network[i].potential)
+            if (!head.read_parameters(stream))
+                return false;
+    hasPotential = stream && stream.peek() == std::ios::traits_type::eof() && !stream.bad();
+    return hasPotential;
 }
 
 }  // namespace Stockfish::Eval::NNUE
