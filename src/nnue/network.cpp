@@ -147,8 +147,7 @@ int moe11_context(const Position& pos) {
                            pos.count<QUEEN>(c), pos.pieces(c, BISHOP), pos.pieces(c, PAWN));
     };
     const Color stm = pos.side_to_move();
-    return Moe11::context(side(stm), side(~stm), int(pos.square<KING>(stm)),
-                          int(pos.square<KING>(~stm)), stm == BLACK);
+    return Moe11::context(side(stm), side(~stm));
 }
 
 }  // namespace
