@@ -19,7 +19,6 @@
 #include "evaluate.h"
 
 #include <algorithm>
-#include <array>
 #include <cassert>
 #include <iomanip>
 #include <iostream>
@@ -81,15 +80,10 @@ std::string Eval::trace(Position& pos, const Eval::NNUE::Network& network) {
 
     ss << std::showpoint << std::showpos << std::fixed << std::setprecision(2) << std::setw(15);
 
-    std::array<float, 2> potential;
-    Value                nnue = network.evaluate(pos, *accumulators, *caches, &potential);
+    Value nnue = network.evaluate(pos, *accumulators, *caches);
     Value s_v  = scale_evaluation(nnue, pos);  // requires stm perspective
 
     ss << "NNUE evaluation          " << nnue << " (side to move, internal units)\n";
-
-    if (network.has_potential())
-        ss << "NNUE potential           " << potential[0] << " " << potential[1]
-           << " (upper and lower, standardized)\n";
 
     nnue = pos.side_to_move() == WHITE ? nnue : -nnue;
     s_v  = pos.side_to_move() == WHITE ? s_v : -s_v;

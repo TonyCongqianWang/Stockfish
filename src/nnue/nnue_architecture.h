@@ -22,7 +22,6 @@
 #define NNUE_ARCHITECTURE_H_INCLUDED
 
 #include <cstdint>
-#include <array>
 #include <iosfwd>
 
 #include "features/k32h3.h"
@@ -62,12 +61,7 @@ struct NetworkArchitecture {
     Layers::SqrClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                          ac_sqr_1;
     Layers::ClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                             ac_1;
     Layers::AffineTransform<FC_0_OUTPUTS * 2 + FC_1_OUTPUTS * 2, 1>                fc_2;
-
-    using PotentialHeads = std::array<decltype(fc_2), 2>;
-
-    static constexpr i64 OutputMultiplier = 600;
-    static constexpr i64 OutputDenominator =
-      static_cast<i64>(HiddenOneVal) * (1LL << WeightScaleBits) * 2;
+    decltype(fc_2) potential[2];
 
     // Hash value embedded in the evaluation file
     static constexpr u32 get_hash_value() {
@@ -94,9 +88,7 @@ struct NetworkArchitecture {
     }
 
     i32 propagate(const TransformedFeatureType* transformedFeatures,
-                  const NNZInfo<L1>&            nnzInfo,
-                  const PotentialHeads*         potential = nullptr,
-                  std::array<i32, 2>*           residuals = nullptr) const {
+                  const NNZInfo<L1>&            nnzInfo) const {
         struct alignas(CacheLineSize) Buffer {
             alignas(CacheLineSize) typename decltype(fc_0)::OutputBuffer fc_0_out;
             alignas(CacheLineSize) typename decltype(ac_sqr_0)::OutputType
@@ -132,19 +124,21 @@ struct NetworkArchitecture {
         i32 skip_0 = buffer.fc_0_out[FC_0_OUTPUTS - 2] - buffer.fc_0_out[FC_0_OUTPUTS - 1];
         fwdOut += skip_0;
 
+        // Keep both raw readouts observable in optimized overhead benchmarks.
+        for (const auto& head : potential)
+        {
+            head.propagate(buffer.concat_buffer, buffer.fc_2_out);
+            [[maybe_unused]] const volatile i32 raw = buffer.fc_2_out[0];
+        }
+
         // fwdOut is such that 1.0 is equal to HiddenOneVal*(1<<WeightScaleBits)*2 in
         // quantized form, but we want 1.0 to be equal to 600
         // to make overflow impossible we cast to int64_t
-        const auto outputValue =
-          static_cast<i32>(static_cast<i64>(fwdOut) * OutputMultiplier / OutputDenominator);
+        constexpr i64 multiplier = 600;
+        constexpr i64 denominator =
+          static_cast<i64>(HiddenOneVal) * static_cast<i64>(1U << WeightScaleBits) * 2;
 
-        if (potential)
-            for (usize head = 0; head < potential->size(); ++head)
-            {
-                (*potential)[head].propagate(buffer.concat_buffer, buffer.fc_2_out);
-                (*residuals)[head] = buffer.fc_2_out[0];
-            }
-
+        i32 outputValue = static_cast<i32>(static_cast<i64>(fwdOut) * multiplier / denominator);
         return outputValue;
     }
 
@@ -157,6 +151,8 @@ struct NetworkArchitecture {
         // hash_combine(h, ac_sqr_1.get_content_hash()); TODO
         hash_combine(h, ac_1.get_content_hash());
         hash_combine(h, fc_2.get_content_hash());
+        for (const auto& head : potential)
+            hash_combine(h, head.get_content_hash());
         hash_combine(h, get_hash_value());
         return h;
     }
