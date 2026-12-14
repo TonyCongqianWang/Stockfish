@@ -19,7 +19,9 @@
 #include "network.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -139,9 +141,10 @@ int Network::layer_stack(const Position& pos) const {
     return layerStackIndex[((band * 4 + queens) * 3 + layout) * 2 + many];
 }
 
-Value Network::evaluate(const Position&    pos,
-                        AccumulatorStack&  accumulatorStack,
-                        AccumulatorCaches& cache) const {
+Value Network::evaluate(const Position&       pos,
+                        AccumulatorStack&     accumulatorStack,
+                        AccumulatorCaches&    cache,
+                        std::array<float, 2>* normalizedPotential) const {
 
     constexpr u64 alignment = CacheLineSize;
 
@@ -154,7 +157,31 @@ Value Network::evaluate(const Position&    pos,
     const int bucket = layer_stack(pos);
 
     featureTransformer.transform(pos, accumulatorStack, cache, transformedFeatures, nnzInfo);
-    const auto positional = network[bucket].propagate(transformedFeatures, nnzInfo);
+    if (!hasPotential)
+        return static_cast<Value>(network[bucket].propagate(transformedFeatures, nnzInfo));
+
+    std::array<i32, 2> residuals;
+    const auto         positional =
+      network[bucket].propagate(transformedFeatures, nnzInfo, &potentialHeads[bucket], &residuals);
+    const int offset =
+      std::clamp(positional - PotentialMinScore, 0, (PotentialKnots - 1) * PotentialScoreStep);
+    const int       left     = std::min(offset / PotentialScoreStep, PotentialKnots - 2);
+    const float     fraction = float(offset - left * PotentialScoreStep) / PotentialScoreStep;
+    const auto&     low      = potentialCalibration[left];
+    const auto&     high     = potentialCalibration[left + 1];
+    constexpr float scale =
+      float(NetworkArchitecture::OutputMultiplier) / float(NetworkArchitecture::OutputDenominator);
+    for (usize head = 0; head < residuals.size(); ++head)
+    {
+        const usize column     = 2 * head;
+        const float mean       = low[column] + fraction * (high[column] - low[column]);
+        const float inverseStd = low[column + 1] + fraction * (high[column + 1] - low[column + 1]);
+
+        // Retain inference work in optimized builds for the overhead match.
+        const volatile float value = (residuals[head] * scale - mean) * inverseStd;
+        if (normalizedPotential)
+            (*normalizedPotential)[head] = value;
+    }
     return static_cast<Value>(positional);
 }
 
@@ -293,6 +320,20 @@ usize Network::get_content_hash() const {
         hash_combine(h, f);
     for (usize i = 0; i < storedLayerStacks; ++i)
         hash_combine(h, network[i]);
+    if (hasPotential)
+    {
+        for (usize i = 0; i < storedLayerStacks; ++i)
+            for (const auto& head : potentialHeads[i])
+                hash_combine(h, head.get_content_hash());
+        for (const auto& knot : potentialCalibration)
+            for (float value : knot)
+            {
+                u32 bits;
+                static_assert(sizeof(bits) == sizeof(value));
+                std::memcpy(&bits, &value, sizeof(bits));
+                hash_combine(h, bits);
+            }
+    }
     return h;
 }
 
@@ -357,7 +398,32 @@ bool Network::read_parameters(std::istream& stream, std::string& netDescription)
     for (usize i = 0; i < storedLayerStacks; ++i)
         if (!Detail::read_parameters(stream, network[i]))
             return false;
-    return stream && stream.peek() == std::ios::traits_type::eof();
+    if (!stream)
+        return false;
+    hasPotential = false;
+    if (stream.peek() == std::ios::traits_type::eof())
+        return stream.eof() && !stream.bad();
+
+    char marker[4];
+    if (!stream.read(marker, sizeof(marker)) || std::string_view(marker, sizeof(marker)) != "POT1")
+        return false;
+    for (usize i = 0; i < storedLayerStacks; ++i)
+        for (auto& head : potentialHeads[i])
+            if (!head.read_parameters(stream))
+                return false;
+    for (auto& knot : potentialCalibration)
+        for (usize column = 0; column < knot.size(); ++column)
+        {
+            const u32 bits = read_little_endian<u32>(stream);
+            if (!stream)
+                return false;
+            static_assert(sizeof(bits) == sizeof(knot[column]));
+            std::memcpy(&knot[column], &bits, sizeof(bits));
+            if (!std::isfinite(knot[column]) || (column % 2 && knot[column] <= 0))
+                return false;
+        }
+    hasPotential = stream.peek() == std::ios::traits_type::eof() && stream.eof() && !stream.bad();
+    return hasPotential;
 }
 
 }  // namespace Stockfish::Eval::NNUE

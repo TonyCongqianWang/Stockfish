@@ -19,6 +19,7 @@
 #ifndef NETWORK_H_INCLUDED
 #define NETWORK_H_INCLUDED
 
+#include <array>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -64,9 +65,12 @@ class Network {
 
     usize get_content_hash() const;
 
-    Value evaluate(const Position&    pos,
-                   AccumulatorStack&  accumulatorStack,
-                   AccumulatorCaches& cache) const;
+    Value evaluate(const Position&       pos,
+                   AccumulatorStack&     accumulatorStack,
+                   AccumulatorCaches&    cache,
+                   std::array<float, 2>* normalizedPotential = nullptr) const;
+
+    bool has_potential() const { return hasPotential; }
 
 
     void verify(const std::function<void(std::string_view)>& f,
@@ -99,6 +103,14 @@ class Network {
     u16                 layerStackFallback[RawLayerStacks];
     u16                 layerStackIndex[RawLayerStacks];
     IndexType           storedLayerStacks = 0;
+
+    // POT1 calibration knots use the raw, side-to-move NNUE score.
+    static constexpr int                                         PotentialMinScore  = -2048;
+    static constexpr int                                         PotentialScoreStep = 32;
+    static constexpr int                                         PotentialKnots     = 129;
+    std::array<NetworkArchitecture::PotentialHeads, LayerStacks> potentialHeads;
+    std::array<std::array<float, 4>, PotentialKnots>             potentialCalibration;
+    bool                                                         hasPotential = false;
 
     bool initialized = false;
 

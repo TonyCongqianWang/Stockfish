@@ -22,6 +22,7 @@
 #define NNUE_ARCHITECTURE_H_INCLUDED
 
 #include <cstdint>
+#include <array>
 #include <iosfwd>
 
 #include "features/k32h3.h"
@@ -62,6 +63,12 @@ struct NetworkArchitecture {
     Layers::ClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                             ac_1;
     Layers::AffineTransform<FC_0_OUTPUTS * 2 + FC_1_OUTPUTS * 2, 1>                fc_2;
 
+    using PotentialHeads = std::array<decltype(fc_2), 2>;
+
+    static constexpr i64 OutputMultiplier = 600;
+    static constexpr i64 OutputDenominator =
+      static_cast<i64>(HiddenOneVal) * (1LL << WeightScaleBits) * 2;
+
     // Hash value embedded in the evaluation file
     static constexpr u32 get_hash_value() {
         // input slice hash
@@ -87,7 +94,9 @@ struct NetworkArchitecture {
     }
 
     i32 propagate(const TransformedFeatureType* transformedFeatures,
-                  const NNZInfo<L1>&            nnzInfo) const {
+                  const NNZInfo<L1>&            nnzInfo,
+                  const PotentialHeads*         potential = nullptr,
+                  std::array<i32, 2>*           residuals = nullptr) const {
         struct alignas(CacheLineSize) Buffer {
             alignas(CacheLineSize) typename decltype(fc_0)::OutputBuffer fc_0_out;
             alignas(CacheLineSize) typename decltype(ac_sqr_0)::OutputType
@@ -126,11 +135,16 @@ struct NetworkArchitecture {
         // fwdOut is such that 1.0 is equal to HiddenOneVal*(1<<WeightScaleBits)*2 in
         // quantized form, but we want 1.0 to be equal to 600
         // to make overflow impossible we cast to int64_t
-        constexpr i64 multiplier = 600;
-        constexpr i64 denominator =
-          static_cast<i64>(HiddenOneVal) * static_cast<i64>(1U << WeightScaleBits) * 2;
+        const auto outputValue =
+          static_cast<i32>(static_cast<i64>(fwdOut) * OutputMultiplier / OutputDenominator);
 
-        i32 outputValue = static_cast<i32>(static_cast<i64>(fwdOut) * multiplier / denominator);
+        if (potential)
+            for (usize head = 0; head < potential->size(); ++head)
+            {
+                (*potential)[head].propagate(buffer.concat_buffer, buffer.fc_2_out);
+                (*residuals)[head] = buffer.fc_2_out[0];
+            }
+
         return outputValue;
     }
 
