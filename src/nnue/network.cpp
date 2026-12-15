@@ -399,11 +399,11 @@ bool Network::read_parameters(std::istream& stream, std::string& netDescription)
     const auto stored = read_little_endian<u32>(stream);
     if (tableHash == Moe11::SchemaHash)
     {
-        if (raw != Moe11::ContextCount || stored != Moe11::ExpertCount)
+        if (raw != Moe11::ContextCount || (stored != 64 && stored != 128))
             return false;
         stream.read(reinterpret_cast<char*>(routeLut.data()), routeLut.size());
-        if (!stream || std::any_of(routeLut.begin(), routeLut.end(), [](u8 id) {
-                return id >= Moe11::ExpertCount;
+        if (!stream || std::any_of(routeLut.begin(), routeLut.end(), [stored](u8 id) {
+                return id >= stored;
             }))
             return false;
         learnedRouting = true;
