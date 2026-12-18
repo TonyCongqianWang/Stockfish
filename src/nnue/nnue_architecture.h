@@ -21,7 +21,9 @@
 #ifndef NNUE_ARCHITECTURE_H_INCLUDED
 #define NNUE_ARCHITECTURE_H_INCLUDED
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <iosfwd>
 
 #include "features/k32h3.h"
@@ -61,6 +63,8 @@ struct NetworkArchitecture {
     Layers::SqrClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                          ac_sqr_1;
     Layers::ClippedReLU<FC_1_OUTPUTS, WeightScaleBits>                             ac_1;
     Layers::AffineTransform<FC_0_OUTPUTS * 2 + FC_1_OUTPUTS * 2, 1>                fc_2;
+
+    decltype(fc_2) potential[2];
 
     // Hash value embedded in the evaluation file
     static constexpr u32 get_hash_value() {
@@ -130,8 +134,20 @@ struct NetworkArchitecture {
         constexpr i64 denominator =
           static_cast<i64>(HiddenOneVal) * static_cast<i64>(1U << WeightScaleBits) * 2;
 
-        i32 outputValue = static_cast<i32>(static_cast<i64>(fwdOut) * multiplier / denominator);
-        return outputValue;
+        const i32 value = i32(i64(fwdOut) * multiplier / denominator);
+        i64       sum   = 0;
+        for (const auto& head : potential)
+        {
+            head.propagate(buffer.concat_buffer, buffer.fc_2_out);
+            sum += i64(buffer.fc_2_out[0]) * multiplier / denominator;
+        }
+
+        // Blend the mean signed residual at 1/8 strength, peaking at |value| = 512.
+        constexpr i64 k = 512;
+        const i64     x = std::abs(value);
+        const i64     w = 2048 * k * x / (x * x + k * k);
+        const i64 shift = (sum / 2) * w * w / (8 * 1024 * 1024);
+        return value + i32(std::clamp(shift, -x / 2, x / 2));
     }
 
     usize get_content_hash() const {
@@ -143,6 +159,8 @@ struct NetworkArchitecture {
         // hash_combine(h, ac_sqr_1.get_content_hash()); TODO
         hash_combine(h, ac_1.get_content_hash());
         hash_combine(h, fc_2.get_content_hash());
+        for (const auto& head : potential)
+            hash_combine(h, head.get_content_hash());
         hash_combine(h, get_hash_value());
         return h;
     }

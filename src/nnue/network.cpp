@@ -357,7 +357,16 @@ bool Network::read_parameters(std::istream& stream, std::string& netDescription)
     for (usize i = 0; i < storedLayerStacks; ++i)
         if (!Detail::read_parameters(stream, network[i]))
             return false;
-    return stream && stream.peek() == std::ios::traits_type::eof();
+
+    char marker[4];
+    if (!stream.read(marker, sizeof(marker)) || std::string_view(marker, sizeof(marker)) != "POT2")
+        return false;
+    for (usize i = 0; i < storedLayerStacks; ++i)
+        for (auto& head : network[i].potential)
+            if (!head.read_parameters(stream))
+                return false;
+
+    return stream && stream.peek() == std::ios::traits_type::eof() && !stream.bad();
 }
 
 }  // namespace Stockfish::Eval::NNUE
