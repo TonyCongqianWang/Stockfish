@@ -1061,7 +1061,8 @@ Value Search::Worker::search(
 
         Value futilityMargin = futilityMult * depth
                              - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
-                             + std::abs(correctionValue) / 187260;
+                             + std::abs(correctionValue) / 187260
+                             + std::max(nmpMinPly - ss->ply, 0) * 25;
 
         if (eval - futilityMargin >= beta)
             return (702 * beta + 322 * eval) / 1024;
