@@ -1061,7 +1061,8 @@ Value Search::Worker::search(
 
         Value futilityMargin = futilityMult * depth
                              - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
-                             + std::abs(correctionValue) / 187260;
+                             + std::abs(correctionValue) / 187260
+                             + std::max(nmpMinPly - ss->ply, 0) * 25;
 
         if (eval - futilityMargin >= beta)
             return (702 * beta + 322 * eval) / 1024;
@@ -1076,12 +1077,11 @@ Value Search::Worker::search(
 
         // Null move dynamic reduction based on depth
         // Odd threads reduce one ply less
-        Depth R = 7 + depth / 3 + std::clamp((ss->staticEval - beta) / 261, 0, ss->ply / 2)
-                - int(threadIdx & 1);
-        R -= seekMate * R / 2;
+        Depth R = 7 + depth / 3 - int(threadIdx & 1);
+        Depth staticR = seekMate ? 0 : std::clamp((ss->staticEval - beta) / 261, 0, ss->ply / 2)
         do_null_move(pos, ss);
 
-        Value nullValue = -search<NonPV>(pos, ss + 1, -beta, -beta + 1, depth - R, false);
+        Value nullValue = -search<NonPV>(pos, ss + 1, -beta, -beta + 1, depth - R - staticR, false);
 
         undo_null_move(pos);
 
@@ -1099,9 +1099,9 @@ Value Search::Worker::search(
 
             // Do verification search at high depths, with null move pruning
             // disabled until ply exceeds nmpMinPly.
-            nmpMinPly = ss->ply + 3 * (depth - R) / 4;
-
-            Value v = search<NonPV>(pos, ss, beta - 1, beta, depth - R, false);
+            Depth verDepth = std::max(depth - (3 * R + staticR) / 2, 1)
+            nmpMinPly = ss->ply + 3 * (verDepth) / 4;
+            Value v = search<NonPV>(pos, ss, beta - 1, beta, verDepth, false);
 
             nmpMinPly = 0;
 
