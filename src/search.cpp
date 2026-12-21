@@ -1120,7 +1120,13 @@ Value Search::Worker::search(
                              + std::abs(correctionValue) / 187260;
 
         if (eval - futilityMargin >= beta)
-            return (702 * beta + 322 * eval) / 1024;
+        {
+            // During null move verification, reduce depth instead of pruning.
+            if (ss->ply < nmpMinPly)
+                depth = std::max(1, depth - 2);
+            else
+                return (702 * beta + 322 * eval) / 1024;
+        }
     }
 
     // Step 10. Null move search with verification search
@@ -1132,9 +1138,13 @@ Value Search::Worker::search(
 
         // Null move dynamic reduction based on depth
         // Odd threads reduce one ply less
-        Depth R = 7 + depth / 3 + std::clamp((ss->staticEval - beta) / 261, 0, ss->ply / 2)
-                - int(threadIdx & 1);
-        R -= seekMate * R / 2;
+        const auto reduction = [&](int divisor) {
+            const Depth r = 7 + depth / 3 - int(threadIdx & 1)
+                          + std::clamp((ss->staticEval - beta) / divisor, 0, ss->ply / 2);
+            return r - seekMate * r / 2;
+        };
+
+        const Depth R = reduction(240);
         do_null_move(pos, ss);
 
         Value nullValue = -search<NonPV>(pos, ss + 1, -beta, -beta + 1, depth - R, false);
@@ -1155,9 +1165,11 @@ Value Search::Worker::search(
 
             // Do verification search at high depths, with null move pruning
             // disabled until ply exceeds nmpMinPly.
-            nmpMinPly = ss->ply + 3 * (depth - R) / 4;
+            const Depth verifyDepth = std::max(1, depth - reduction(300));
 
-            Value v = search<NonPV>(pos, ss, beta - 1, beta, depth - R, false);
+            nmpMinPly = ss->ply + std::max(1, 3 * verifyDepth / 4);
+
+            Value v = search<NonPV>(pos, ss, beta - 1, beta, verifyDepth, false);
 
             nmpMinPly = 0;
 
