@@ -25,8 +25,8 @@
 #include <cstddef>
 #include <cstring>
 
-#include "../types.h"
 #include "../misc.h"
+#include "../types.h"
 #include "nnue_architecture.h"
 #include "nnue_common.h"
 
@@ -45,9 +45,8 @@ struct alignas(CacheLineSize) Accumulator {
     std::array<bool, COLOR_NB>                computed = {};
 };
 
-
 // AccumulatorCaches struct provides per-thread accumulator caches, where each
-// cache contains one entry for each king bucket, mirroring and heavy state.
+// cache contains an entry for each king bucket and heavy material state.
 // When the accumulator needs to be refreshed, the cached entry is used to more
 // efficiently update the accumulator, instead of rebuilding it from scratch.
 // This idea was first described by Luecx (author of Koivisto) and
@@ -58,12 +57,14 @@ struct AccumulatorCaches {
         clear(network);
     }
 
+    static constexpr u16 NoKingIndex = 0xffff;
+
     struct alignas(CacheLineSize) Entry {
         std::array<BiasType, L1>     accumulation;
         std::array<Piece, SQUARE_NB> pieces;
-        Bitboard                     pieceBB;
-        // The weights also depend on the pawn presence, which isn't part of the cache bucket
-        int pieceState;
+        Bitboard                     pieceBB;  // without kings
+        u16                          kingIndex;
+        u8                           material;
 
         // To initialize a refresh entry, we set all its bitboards empty,
         // so we put the biases in the accumulation, without any weights on top
@@ -71,6 +72,7 @@ struct AccumulatorCaches {
             accumulation = biases;
             std::memset(reinterpret_cast<std::byte*>(this) + offsetof(Entry, pieces), 0,
                         sizeof(Entry) - offsetof(Entry, pieces));
+            kingIndex = NoKingIndex;
         }
     };
 
@@ -87,11 +89,8 @@ struct AccumulatorCaches {
     std::array<std::array<Entry, COLOR_NB>, PSQFeatureSet::CacheBucketNb> entries;
 };
 
-
 struct AccumulatorState: public Accumulator, Dirties {
-    // The position before the move leading to this state. Hence the position after it is found
-    // in the next state, where evaluate() also stores the current position.
-    Features::BoardState before;
+    PSQFeatureSet::State before;  // of the position before the move
 };
 
 class AccumulatorStack {
@@ -112,36 +111,48 @@ class AccumulatorStack {
    private:
     [[nodiscard]] AccumulatorState& mut_latest() noexcept;
 
-    void evaluate_side(Color                     perspective,
-                       const Position&           pos,
-                       const FeatureTransformer& featureTransformer,
+    void evaluate_side(Color                       perspective,
+                       const Position&             pos,
+                       const PSQFeatureSet::State& state,
+                       const FeatureTransformer&   featureTransformer,
                        // Silence spurious warning on GCC 10
                        [[maybe_unused]] AccumulatorCaches& cache,
                        usize                               last_usable_accum) noexcept;
 
-    [[nodiscard]] bool try_hybrid_update(Color                     perspective,
-                                         const Position&           pos,
-                                         const FeatureTransformer& featureTransformer,
-                                         AccumulatorCaches&        cache,
-                                         usize                     idx) noexcept;
+    [[nodiscard]] bool try_hybrid_update(Color                       perspective,
+                                         const Position&             pos,
+                                         const PSQFeatureSet::State& state,
+                                         const FeatureTransformer&   featureTransformer,
+                                         AccumulatorCaches&          cache,
+                                         usize                       idx) noexcept;
 
-    [[nodiscard]] usize find_last_usable_accumulator(Color perspective, usize idx) const noexcept;
+    [[nodiscard]] usize find_last_usable_accumulator(Color                       perspective,
+                                                     const PSQFeatureSet::State& state,
+                                                     usize idx) const noexcept;
 
     void forward_update_incremental(Color                     perspective,
+                                    const Position&           pos,
+                                    const FeatureTransformer& featureTransformer,
+                                    const usize               begin) noexcept;
+
+    void forward_update_incremental(Color                     perspective,
+                                    Square                    ksq,
                                     const FeatureTransformer& featureTransformer,
                                     const usize               begin,
                                     const usize               end) noexcept;
 
     void backward_update_incremental(Color                     perspective,
+                                     const Position&           pos,
                                      const FeatureTransformer& featureTransformer,
                                      const usize               end) noexcept;
 
-    void forward_update_incremental_both(const FeatureTransformer& featureTransformer,
+    void forward_update_incremental_both(const Position&           pos,
+                                         const FeatureTransformer& featureTransformer,
                                          usize                     white_begin,
                                          usize                     black_begin) noexcept;
 
-    std::array<AccumulatorState, MaxSize + 1> accumulators;
-    usize                                     size = 1;
+    std::array<AccumulatorState, MaxSize> accumulators;
+    usize                                 size = 1;
 };
 
 }  // namespace Stockfish::Eval::NNUE

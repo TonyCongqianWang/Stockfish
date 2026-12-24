@@ -82,9 +82,7 @@ class FeatureTransformer {
     static constexpr IndexType PairInputDimensions   = PairFeatureSet::Dimensions;
     static constexpr IndexType PsqDimensions         = PSQFeatureSet::Dimensions;
     static constexpr IndexType ThreatAndPpDimensions = ThreatInputDimensions + PairInputDimensions;
-    static constexpr IndexType KingDimensions        = KingFeatureSet::Dimensions;
-    static constexpr IndexType InputDimensions =
-      PsqDimensions + KingDimensions + ThreatAndPpDimensions;
+    static constexpr IndexType InputDimensions       = PsqDimensions + ThreatAndPpDimensions;
     static constexpr IndexType OutputDimensions      = HalfDimensions;
     static constexpr IndexType ThreatWeightSize      = ThreatInputDimensions * HalfDimensions;
     static constexpr IndexType PairWeightSize        = PairInputDimensions * HalfDimensions;
@@ -92,7 +90,6 @@ class FeatureTransformer {
 
     using BiasesArray            = std::array<BiasType, HalfDimensions>;
     using WeightArray            = std::array<WeightType, HalfDimensions * PsqDimensions>;
-    using KingWeightArray        = std::array<WeightType, HalfDimensions * KingDimensions>;
     using ThreatAndPpWeightArray = std::array<ThreatWeightType, ThreatAndPpWeightSize>;
 
     // Size of forward propagation buffer
@@ -131,8 +128,8 @@ class FeatureTransformer {
 
     // Hash value embedded in the evaluation file
     static constexpr u32 get_hash_value() {
-        return combine_hash({ThreatFeatureSet::HashValue, PairFeatureSet::HashValue,
-                             PSQFeatureSet::HashValue, KingFeatureSet::HashValue})
+        return combine_hash(
+                 {ThreatFeatureSet::HashValue, PairFeatureSet::HashValue, PSQFeatureSet::HashValue})
              ^ (OutputDimensions * 2);
     }
 
@@ -143,7 +140,6 @@ class FeatureTransformer {
         // step, so we don't need to permute the weights at all
 #if !defined(USE_PAIRED_WIDENING_ADD)
         permute<8, PackusEpi16Order>(weights);
-        permute<8, PackusEpi16Order>(kingWeights);
         permute<8, PackusEpi16Order>(threatAndPpWeights);
 #endif
     }
@@ -159,7 +155,6 @@ class FeatureTransformer {
         read_little_endian(stream, pawnPairWeightData(), PairWeightSize);
 
         read_little_endian(stream, weights.data(), weights.size());
-        read_little_endian(stream, kingWeights.data(), kingWeights.size());
 
         permute_weights();
 
@@ -171,7 +166,6 @@ class FeatureTransformer {
 
         hash_combine(h, get_raw_data_hash(biases));
         hash_combine(h, get_raw_data_hash(weights));
-        hash_combine(h, get_raw_data_hash(kingWeights));
 
         hash_combine(h, get_raw_data_hash(threatAndPpWeights));
 
@@ -180,9 +174,8 @@ class FeatureTransformer {
         return h;
     }
 
-    // Weights of a king bucket
-    const WeightType* psq_weights(int kingBucket) const {
-        return &weights[usize(kingBucket) * PSQFeatureSet::BucketDimensions * HalfDimensions];
+    const WeightType* psq_weights(Color perspective, Square ksq) const {
+        return &weights[usize(PSQFeatureSet::bucket_offset(perspective, ksq)) * HalfDimensions];
     }
 
     // Convert input features
@@ -375,10 +368,10 @@ class FeatureTransformer {
    public:
     alignas(CacheLineSize) BiasesArray biases;
     alignas(CacheLineSize) WeightArray weights;
-    alignas(CacheLineSize) KingWeightArray kingWeights;
 
-    // Threats and pawn-pair features are concatenated into one array to allow for a single index to address either.
-    // The first pawn-pair feature is at index ThreatFeatureSet::Dimensions.
+    // Threats and pawn-pair features are concatenated into one array to allow for
+    // a single index to address either. The first pawn-pair feature is at index
+    // ThreatFeatureSet::Dimensions.
     static_assert(PairFeatureSet::IndexBase == ThreatFeatureSet::Dimensions);
 
     alignas(CacheLineSize) ThreatAndPpWeightArray threatAndPpWeights;

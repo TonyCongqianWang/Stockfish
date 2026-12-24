@@ -24,9 +24,8 @@
 #include <cstdint>
 #include <iosfwd>
 
-#include "features/full_threats.h"
 #include "features/k14h9.h"
-#include "features/king_relations.h"
+#include "features/full_threats.h"
 #include "features/pp_3wide.h"
 #include "layers/affine_transform.h"
 #include "layers/affine_transform_sparse_input.h"
@@ -41,7 +40,6 @@ namespace Stockfish::Eval::NNUE {
 using ThreatFeatureSet = Features::FullThreats;
 using PairFeatureSet   = Features::PP_3Wide;
 using PSQFeatureSet    = Features::K14H9;
-using KingFeatureSet   = Features::KingRelations;
 
 // Number of input feature dimensions after conversion
 constexpr IndexType L1 = 1024;

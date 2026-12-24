@@ -15,7 +15,8 @@
   You should have received a copy of the GNU General Public License
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-//Definition of input features K14H9 of NNUE evaluation function
+
+// Definition of input features K14H9 of NNUE evaluation function
 
 #ifndef NNUE_FEATURES_K14H9_H_INCLUDED
 #define NNUE_FEATURES_K14H9_H_INCLUDED
@@ -32,50 +33,45 @@ class Position;
 
 namespace Stockfish::Eval::NNUE::Features {
 
-// The piece placement of one position. The accumulator stack keeps one per ply, so that
-// features depending on more than the moved pieces can be updated lazily.
-struct BoardState {
-    std::array<Bitboard, COLOR_NB>      byColor;
-    std::array<Bitboard, PIECE_TYPE_NB> byType;  // unused for ALL_PIECES
-
-    void set(const Position& pos);
-
-    Bitboard pieces(Color c, PieceType pt) const { return byColor[c] & byType[pt]; }
-};
-
-// Feature K14H9: Combination of the position of own king (14 buckets), the material state
-// and the piece-square positions of all pieces but the kings, see KingRelations for those.
-// Position mirrored such that king is always on e..h files.
+// Feature K14H9: Combination of the own king bucket (14, mirrored such that the
+// king is always on e..h files), a material state and piece-square positions.
+// Every piece type only distinguishes the material states which are relevant
+// for it.
 //
-// Each side is in one of three heavy states: no rook or queen, some rook but no queen, or
-// some queen. How the resulting 9 states are used depends on the piece:
-//   knights, bishops: all 9 states, the 4 queenless ones are split by pawn presence (17)
-//   rooks:            the same, for the states possible with that rook on the board (10)
-//   queens:           the heavy state of the other side (3)
-//   pawns:            whether each side has any rook or queen (4)
-// Pawn presence is that of both sides, but if only one side has rooks just its own counts.
+// The heavy state of a side is 2 with a queen, otherwise 1 with a rook and
+// otherwise 0.
+//   knights, bishops: both heavy states, and which sides have pawns if there is
+//   no queen (17) rooks:            the same, restricted to the states with
+//   such a rook (10) queens:           the heavy state of the other side (3)
+//   pawns:            which sides have a rook or queen (4)
+//   kings:            the exact squares of both kings and both heavy states (9)
+//
+// The features of the kings are stored in the king bucket, so an own king move
+// within a bucket is updated like the move of any other piece.
 class K14H9 {
    public:
     // Hash value embedded in the evaluation file
-    static constexpr u32 HashValue = 0x1b7ad3c9u;
+    static constexpr u32 HashValue = 0x3d92c5b7u;
 
     static constexpr int KingBucketNb  = 14;
-    static constexpr int HeavyStateNb  = 9;
-    static constexpr int PieceStateNb  = 36;
     static constexpr int MinorStateNb  = 17;
     static constexpr int RookStateNb   = 10;
     static constexpr int QueenStateNb  = 3;
     static constexpr int PawnStateNb   = 4;
-    static constexpr int PawnSquareNb  = 48;
-    static constexpr int CacheBucketNb = 2 * KingBucketNb * HeavyStateNb;
+    static constexpr int HeavyStateNb  = 9;
+    static constexpr int MaterialNb    = 36;
+    static constexpr int MaxBucketSize = 8;
 
-    // Number of features per king bucket
-    static constexpr IndexType BucketDimensions =
-      SQUARE_NB * (4 * MinorStateNb + 2 * RookStateNb + 2 * QueenStateNb)
-      + PawnSquareNb * 2 * PawnStateNb;
+    // Number of features per king bucket, without those of the kings
+    static constexpr IndexType PieceDimensions =
+      SQUARE_NB * (4 * MinorStateNb + 2 * RookStateNb + 2 * QueenStateNb + 2 * PawnStateNb);
 
-    // Number of feature dimensions
-    static constexpr IndexType Dimensions = KingBucketNb * BucketDimensions;
+    // Number of king features per own king square
+    static constexpr IndexType KingDimensions = HeavyStateNb * SQUARE_NB;
+
+    // Number of feature dimensions (109,824)
+    static constexpr IndexType Dimensions =
+      KingBucketNb * PieceDimensions + SQUARE_NB / 2 * KingDimensions;
 
     // clang-format off
     static constexpr u8 KingBuckets[SQUARE_NB] = {
@@ -95,55 +91,41 @@ class K14H9 {
     using IndexList                                = ValueList<u16, MaxActiveDimensions>;
     using DiffType                                 = DirtyPiece;
 
-    // Whether the move is a capture or a promotion
-    static bool changes_material(const DiffType& diff) {
-        return diff.to == SQ_NONE || (diff.remove_sq != SQ_NONE && diff.add_sq == SQ_NONE);
-    }
+    // What the features depend on besides the moved pieces
+    struct State {
+        std::array<Square, COLOR_NB> ksq;
+        u8                           material;  // heavy state and pawn presence, 6 * white + black
+    };
 
-    static int king_bucket(Color perspective, Square ksq) {
-        return KingBuckets[int(ksq) ^ (56 * perspective)];
-    }
+    static State state(const Position& pos);
 
-    // Combined heavy state of both sides, 3 * own + opponent
-    static int heavy_state(const BoardState& bs, Color perspective);
+    // Accumulators can be updated directly between positions with the same king bucket,
+    // mirroring and material
+    static bool same_group(const State& a, const State& b, Color perspective);
 
-    // Heavy state and pawn presence of both sides
-    static int piece_state(const BoardState& bs, Color perspective);
+    // The accumulator cache has an entry for each king bucket, mirroring and heavy state
+    static constexpr int CacheBucketNb = 2 * KingBucketNb * HeavyStateNb;
+    static int           cache_bucket(const State& st, Color perspective);
 
-    // King bucket, mirroring and heavy state. The accumulator cache is used to update after
-    // moves changing this. That is also faster if only few pieces change their feature block,
-    // as the weights to change them directly are rarely in the CPU caches.
-    static int cache_bucket(const BoardState& bs, Color perspective);
+    // First feature of the king bucket. All other indices are relative to it.
+    static IndexType bucket_offset(Color perspective, Square ksq);
 
-    // Appends the differences between two piece arrays which have the same king bucket.
-    // The indices are relative to that bucket.
-    static void append_diff_indices(Color                               perspective,
-                                    Square                              ksq,
-                                    const std::array<Piece, SQUARE_NB>& oldPieces,
-                                    Bitboard                            oldBB,
-                                    int                                 oldState,
-                                    const std::array<Piece, SQUARE_NB>& newPieces,
-                                    Bitboard                            newBB,
-                                    int                                 newState,
-                                    Bitboard                            changedBB,
-                                    IndexList&                          removed,
-                                    IndexList&                          added);
+    // Write the feature indices of the given pieces to an empty list. The kings are not allowed.
+    static void write_indices(const std::array<Piece, SQUARE_NB>& pieces,
+                              Bitboard                            bb,
+                              Color                               perspective,
+                              const State&                        st,
+                              IndexList&                          out);
 
-    // Appends the differences caused by a move which doesn't change the king bucket.
-    // The indices are relative to that bucket.
-    static void append_changed_indices(Color             perspective,
-                                       Square            ksq,
-                                       const BoardState& before,
-                                       const BoardState& after,
-                                       const DiffType&   diff,
-                                       IndexList&        removed,
-                                       IndexList&        added);
+    // Index of the king feature within its king bucket
+    static u16 make_king_index(Color perspective, const State& st);
 
-    // Returns whether a move changes the cache bucket
-    static bool requires_refresh(const DiffType&   diff,
-                                 Color             perspective,
-                                 const BoardState& before,
-                                 const BoardState& after);
+    // Get a list of indices for recently changed features, given the state before the move
+    static void append_changed_indices(Color           perspective,
+                                       const State&    before,
+                                       const DiffType& diff,
+                                       IndexList&      removed,
+                                       IndexList&      added);
 };
 
 }  // namespace Stockfish::Eval::NNUE::Features

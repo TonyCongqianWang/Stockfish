@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Project a K32H3 net onto the K14H9 + KingRelations input layout.
+"""Project a K32H3 net onto the K14H9 input layout.
 
 Gives an untrained net for speed tests and as a starting point for training. King squares which
-now share a bucket are averaged, all new material states start from the block they had before,
-and the x-ray weights are zero.
+now share a bucket are averaged, and all new material states start from the block they had before.
 
 Usage: convert_net_k14h9.py nn-f12a5c2e781c.nnue src
 """
@@ -18,9 +17,8 @@ import numpy as np
 L1 = 1024
 OLD_SHAPE = (3, 32, 11, 64, L1)  # [no heavy, heavy, enemy queen][king][plane][square]
 OTHER_ROWS = 59808 + 4560  # threats and pawn pairs
-XRAY_ROWS = 2912 + 1456
 OLD_FT_HASHES = (0x2C41EAEA, 0x5C80FA69, 0xAB005CEF)
-NEW_FT_HASHES = (0x2C41EAEA, 0x5C80FA69, 0x1B7AD3C9, 0x7D20F6E5)
+NEW_FT_HASHES = (0x2C41EAEA, 0x5C80FA69, 0x3D92C5B7)
 
 # How often each king square occurs per block, in 1/10000, from evaluated search positions
 # fmt: off
@@ -95,18 +93,25 @@ def main(src, out_dir):
         rows += [average(9, [2], k) for _ in range(3)]
         for plane in (0, 1):
             no_heavy, heavy = average(plane, [0], k), average(plane, [1, 2], k)
-            rows += [no_heavy[8:56]] + [heavy[8:56]] * 3
-    psq_weights = np.concatenate(rows)
-    assert psq_weights.shape == (14 * 6400, L1)
+            rows += [no_heavy] + [heavy] * 3
+    piece_weights = np.concatenate(rows).reshape(14, 6528, L1)
 
     # Both kings shared a plane, and the own king was active in it too
-    king_pair = np.zeros((9, 32, 64, L1), np.int8)
+    king_pair = np.zeros((32, 9, 64, L1), np.int8)
     for i in range(32):
         pair = old[:, i, 10].astype(np.int16)
         pair = np.clip(pair + pair[:, ksq[i]][:, None], -128, 127).astype(np.int8)
         pair[:, ksq[i]] = 0
         for h in range(9):
-            king_pair[h, rank[i] * 4 + file[i]] = pair[block(h // 3, h % 3)]
+            king_pair[rank[i] * 4 + file[i], h] = pair[block(h // 3, h % 3)]
+
+    # The king pairs are stored after the pieces of their bucket, by own king square
+    king_buckets = np.empty(32, int)
+    king_buckets[rank * 4 + file] = buckets
+    psq_weights = b"".join(
+        piece_weights[k].tobytes() + king_pair[king_buckets == k].tobytes()
+        for k in range(14)
+    )
 
     header = bytearray(data[:ft])
     net_hash = struct.unpack_from("<I", data, 4)[0]
@@ -117,9 +122,7 @@ def main(src, out_dir):
             header,
             struct.pack("<I", new_hash),
             data[ft + 4 : psq],
-            psq_weights.tobytes(),
-            king_pair.tobytes(),
-            bytes(XRAY_ROWS * L1),
+            psq_weights,
             data[psq + count :],
         )
     )

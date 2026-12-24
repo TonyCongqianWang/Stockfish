@@ -15,12 +15,13 @@
   You should have received a copy of the GNU General Public License
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+
+
 //Definition of input features K14H9 of NNUE evaluation function
 
 #include "k14h9.h"
 
 #include <array>
-#include <cassert>
 
 #include "../../bitboard.h"
 #include "../../misc.h"
@@ -32,9 +33,36 @@ namespace Stockfish::Eval::NNUE::Features {
 
 namespace {
 
-// Offset of a piece's feature block within a king bucket, by piece state and by piece
-// relative to the perspective (white: own). To be added to the oriented square.
-using OffsetTable = std::array<std::array<u16, PIECE_NB>, K14H9::PieceStateNb>;
+struct KingInfo {
+    u16 offset;    // first feature of the bucket, in multiples of the board size
+    u8  key;       // king bucket and mirroring
+    u8  inBucket;  // number of the square in its bucket
+    u32 orient;
+};
+
+// By perspective and king square
+constexpr auto KingInfos = [] {
+    std::array<std::array<KingInfo, SQUARE_NB>, COLOR_NB> table{};
+
+    int offset = 0;
+    for (int b = 0; b < K14H9::KingBucketNb; ++b)
+    {
+        int n = 0;
+        for (int s = 0; s < SQUARE_NB; ++s)
+            if (K14H9::KingBuckets[s] == b && (s & 7) >= FILE_E)
+            {
+                for (int c = 0; c < COLOR_NB; ++c)
+                {
+                    const int flip         = 56 * c;
+                    table[c][s ^ flip]     = {u16(offset), u8(2 * b), u8(n), u32(flip)};
+                    table[c][s ^ flip ^ 7] = {u16(offset), u8(2 * b + 1), u8(n), u32(flip ^ 7)};
+                }
+                ++n;
+            }
+        offset += int(K14H9::PieceDimensions + n * K14H9::KingDimensions) / SQUARE_NB;
+    }
+    return table;
+}();
 
 constexpr int minor_state(int us, int them, bool noPawnsUs, bool noPawnsThem) {
     if (us == 2)
@@ -57,227 +85,161 @@ constexpr int rook_state(int us, int them, bool noPawnsUs, bool noPawnsThem) {
     return them ? 4 + 2 * noPawnsUs + noPawnsThem : 8 + noPawnsUs;
 }
 
-alignas(64) constexpr OffsetTable Offsets = [] {
-    OffsetTable table{};
-    for (int state = 0; state < K14H9::PieceStateNb; ++state)
-    {
-        const int  us = state / 6 / 2, them = state % 6 / 2;
-        const bool npUs = state / 6 % 2, npThem = state % 6 % 2;
+using OffsetRow = std::array<u16, PIECE_NB>;
 
-        auto&     row  = table[state];
-        IndexType base = 0;
+// Offset of the feature block of each piece within a king bucket. These are multiples of 64, so
+// the orientation can be folded into them:
+// (s ^ orient) + offset == s ^ (offset + orient)
+alignas(64) constexpr auto Offsets = [] {
+    std::array<std::array<std::array<OffsetRow, K14H9::MaxBucketSize>, K14H9::MaterialNb>, COLOR_NB>
+      table{};
+    for (int c = 0; c < COLOR_NB; ++c)
+        for (int material = 0; material < K14H9::MaterialNb; ++material)
+            for (int k = 0; k < K14H9::MaxBucketSize; ++k)
+            {
+                const int  ours   = c == WHITE ? material / 6 : material % 6;
+                const int  theirs = c == WHITE ? material % 6 : material / 6;
+                const int  us = ours / 2, them = theirs / 2;
+                const bool npUs = ours % 2, npThem = theirs % 2;
 
-        const int minor = minor_state(us, them, npUs, npThem);
-        for (Piece pc : {W_KNIGHT, B_KNIGHT, W_BISHOP, B_BISHOP})
-        {
-            row[pc] = u16(base + minor * SQUARE_NB);
-            base += K14H9::MinorStateNb * SQUARE_NB;
-        }
+                auto&      row    = table[c][material][k];
+                int        base   = 0;
+                const auto append = [&](int pc, int state, int stateNb) {
+                    row[pc ^ (8 * c)] = u16((base + state) * SQUARE_NB);
+                    base += stateNb;
+                };
 
-        row[W_ROOK] = u16(base + rook_state(us, them, npUs, npThem) * SQUARE_NB);
-        base += K14H9::RookStateNb * SQUARE_NB;
-        row[B_ROOK] = u16(base + rook_state(them, us, npThem, npUs) * SQUARE_NB);
-        base += K14H9::RookStateNb * SQUARE_NB;
+                for (Piece pc : {W_KNIGHT, B_KNIGHT, W_BISHOP, B_BISHOP})
+                    append(pc, minor_state(us, them, npUs, npThem), K14H9::MinorStateNb);
+                append(W_ROOK, rook_state(us, them, npUs, npThem), K14H9::RookStateNb);
+                append(B_ROOK, rook_state(them, us, npThem, npUs), K14H9::RookStateNb);
+                append(W_QUEEN, them, K14H9::QueenStateNb);
+                append(B_QUEEN, us, K14H9::QueenStateNb);
+                for (Piece pc : {W_PAWN, B_PAWN})
+                    append(pc, 2 * (us > 0) + (them > 0), K14H9::PawnStateNb);
 
-        row[W_QUEEN] = u16(base + them * SQUARE_NB);
-        base += K14H9::QueenStateNb * SQUARE_NB;
-        row[B_QUEEN] = u16(base + us * SQUARE_NB);
-        base += K14H9::QueenStateNb * SQUARE_NB;
-
-        // Pawns are never on the first rank
-        const int pawn = 2 * (us > 0) + (them > 0);
-        for (Piece pc : {W_PAWN, B_PAWN})
-        {
-            row[pc] = u16(base + pawn * K14H9::PawnSquareNb - SQ_A2);
-            base += K14H9::PawnStateNb * K14H9::PawnSquareNb;
-        }
-    }
+                append(B_KING, k * K14H9::HeavyStateNb + 3 * us + them, 0);
+            }
     return table;
 }();
 
-sf_always_inline IndexType make_index(Color perspective, u8 orient, Square s, Piece pc, int state) {
-    return IndexType(u8(s) ^ orient) + Offsets[state][int(pc) ^ (8 * perspective)];
+// Heavy state of both sides by material
+constexpr auto HeavyStates = [] {
+    std::array<u8, K14H9::MaterialNb> table{};
+    for (int m = 0; m < K14H9::MaterialNb; ++m)
+        table[m] = u8(3 * (m / 6 / 2) + m % 6 / 2);
+    return table;
+}();
+
+sf_always_inline const OffsetRow&
+offset_row(Color perspective, int material, const KingInfo& king) {
+    return Offsets[perspective][material][king.inBucket];
 }
 
-sf_always_inline u8 orientation(Color perspective, Square ksq) {
-    return u8(OrientTBL[ksq]) ^ u8(56 * perspective);
+sf_always_inline u16 index(const OffsetRow& row, u32 orient, Square s, Piece pc) {
+    return u16(u32(s) ^ (row[pc] + orient));
 }
 
-int side_heavy_state(const BoardState& bs, Color c) {
+}
+
+K14H9::State K14H9::state(const Position& pos) {
     // Branchless, as this is hard to predict
-    const int queen = bool(bs.pieces(c, QUEEN));
-    return 2 * queen + (bool(bs.pieces(c, ROOK)) & !queen);
+    const auto side = [&](Color c) {
+        const int queen = pos.count<QUEEN>(c) != 0, rook = pos.count<ROOK>(c) != 0;
+        return 2 * (2 * queen + (rook & ~queen)) + (pos.count<PAWN>(c) == 0);
+    };
+    return {{pos.square<KING>(WHITE), pos.square<KING>(BLACK)}, u8(6 * side(WHITE) + side(BLACK))};
 }
 
-int side_state(const BoardState& bs, Color c) {
-    return 2 * side_heavy_state(bs, c) + !bs.pieces(c, PAWN);
+bool K14H9::same_group(const State& a, const State& b, Color perspective) {
+    const auto& infos = KingInfos[perspective];
+    return a.material == b.material
+        && infos[a.ksq[perspective]].key == infos[b.ksq[perspective]].key;
+}
+
+int K14H9::cache_bucket(const State& st, Color perspective) {
+    return KingInfos[perspective][st.ksq[perspective]].key * HeavyStateNb
+         + HeavyStates[st.material];
+}
+
+IndexType K14H9::bucket_offset(Color perspective, Square ksq) {
+    return IndexType(KingInfos[perspective][ksq].offset) * SQUARE_NB;
 }
 
 #if defined(USE_AVX512ICL)
-void write_indices(const std::array<Piece, SQUARE_NB>& pieces,
-                   Bitboard                            bb,
-                   Color                               perspective,
-                   u8                                  orient,
-                   int                                 state,
-                   K14H9::IndexList&                   out) {
+void K14H9::write_indices(const std::array<Piece, SQUARE_NB>& pieces,
+                          Bitboard                            bb,
+                          Color                               perspective,
+                          const State&                        st,
+                          IndexList&                          out) {
     auto* write = out.make_space(popcount(bb));
 
-    const __m512i offsets = _mm512_castsi256_si512(
-      _mm256_load_si256(reinterpret_cast<const __m256i*>(Offsets[state].data())));
+    const auto& king = KingInfos[perspective][st.ksq[perspective]];
+    const auto& row  = offset_row(perspective, st.material, king);
+
+    const __m512i offsets = _mm512_add_epi16(
+      _mm512_castsi256_si512(_mm256_load_si256(reinterpret_cast<const __m256i*>(row.data()))),
+      _mm512_set1_epi16(i16(king.orient)));
 
     const __m512i squares =
       _mm512_cvtepi8_epi16(_mm512_castsi512_si256(_mm512_maskz_compress_epi8(bb, AllSquares)));
     const __m512i pcs = _mm512_cvtepi8_epi16(
       _mm512_castsi512_si256(_mm512_maskz_compress_epi8(bb, _mm512_loadu_si512(pieces.data()))));
 
-    const __m512i oriented = _mm512_xor_si512(squares, _mm512_set1_epi16(orient));
-    const __m512i relative = _mm512_xor_si512(pcs, _mm512_set1_epi16(i16(8 * perspective)));
-
-    // The list may be partially filled already, so don't write past its end
-    _mm512_mask_storeu_epi16(
-      write, __mmask32((1ULL << popcount(bb)) - 1),
-      _mm512_add_epi16(oriented, _mm512_permutexvar_epi16(relative, offsets)));
+    _mm512_storeu_si512(write, _mm512_xor_si512(squares, _mm512_permutexvar_epi16(pcs, offsets)));
 }
-#endif
-
-}
-
-void BoardState::set(const Position& pos) {
-    byColor = {pos.pieces(WHITE), pos.pieces(BLACK)};
-    for (PieceType pt = PAWN; pt <= KING; ++pt)
-        byType[pt] = pos.pieces(pt);
-}
-
-int K14H9::heavy_state(const BoardState& bs, Color perspective) {
-    return 3 * side_heavy_state(bs, perspective) + side_heavy_state(bs, ~perspective);
-}
-
-int K14H9::piece_state(const BoardState& bs, Color perspective) {
-    return 6 * side_state(bs, perspective) + side_state(bs, ~perspective);
-}
-
-int K14H9::cache_bucket(const BoardState& bs, Color perspective) {
-    const Square ksq      = lsb(bs.pieces(perspective, KING));
-    const int    mirrored = file_of(ksq) < FILE_E;
-    return (2 * king_bucket(perspective, ksq) + mirrored) * HeavyStateNb
-         + heavy_state(bs, perspective);
-}
-
-void K14H9::append_diff_indices(Color                               perspective,
-                                Square                              ksq,
-                                const std::array<Piece, SQUARE_NB>& oldPieces,
-                                Bitboard                            oldBB,
-                                int                                 oldState,
-                                const std::array<Piece, SQUARE_NB>& newPieces,
-                                Bitboard                            newBB,
-                                int                                 newState,
-                                Bitboard                            changedBB,
-                                IndexList&                          removed,
-                                IndexList&                          added) {
-    const u8 orient = orientation(perspective, ksq);
-
-    Bitboard removedBB = changedBB & oldBB;
-    Bitboard addedBB   = changedBB & newBB;
-
-    // Pieces which stay in place can still move to another feature block
-    if (oldState != newState)
-        for (Bitboard bb = oldBB & ~changedBB; bb;)
-        {
-            const Square s   = pop_lsb(bb);
-            const int    rel = int(newPieces[s]) ^ (8 * perspective);
-            if (Offsets[oldState][rel] != Offsets[newState][rel])
-            {
-                removedBB |= s;
-                addedBB |= s;
-            }
-        }
-
-#if defined(USE_AVX512ICL)
-    // Dropping the kings only from the masks keeps this branchless
-    const __mmask64 oldKings = _mm512_cmpeq_epi8_mask(
-      _mm512_and_si512(_mm512_loadu_si512(oldPieces.data()), _mm512_set1_epi8(7)),
-      _mm512_set1_epi8(KING));
-    const __mmask64 newKings = _mm512_cmpeq_epi8_mask(
-      _mm512_and_si512(_mm512_loadu_si512(newPieces.data()), _mm512_set1_epi8(7)),
-      _mm512_set1_epi8(KING));
-    write_indices(oldPieces, removedBB & ~oldKings, perspective, orient, oldState, removed);
-    write_indices(newPieces, addedBB & ~newKings, perspective, orient, newState, added);
 #else
-    while (removedBB)
+void K14H9::write_indices(const std::array<Piece, SQUARE_NB>& pieces,
+                          Bitboard                            bb,
+                          Color                               perspective,
+                          const State&                        st,
+                          IndexList&                          out) {
+    const auto& king = KingInfos[perspective][st.ksq[perspective]];
+    const auto& row  = offset_row(perspective, st.material, king);
+    while (bb)
     {
-        const Square s = pop_lsb(removedBB);
-        if (type_of(oldPieces[s]) != KING)
-            removed.push_back(u16(make_index(perspective, orient, s, oldPieces[s], oldState)));
+        const Square s = pop_lsb(bb);
+        out.push_back(index(row, king.orient, s, pieces[s]));
     }
-    while (addedBB)
-    {
-        const Square s = pop_lsb(addedBB);
-        if (type_of(newPieces[s]) != KING)
-            added.push_back(u16(make_index(perspective, orient, s, newPieces[s], newState)));
-    }
+}
 #endif
+
+u16 K14H9::make_king_index(Color perspective, const State& st) {
+    const auto& king = KingInfos[perspective][st.ksq[perspective]];
+    return index(offset_row(perspective, st.material, king), king.orient, st.ksq[~perspective],
+                 make_piece(~perspective, KING));
 }
 
-void K14H9::append_changed_indices(Color             perspective,
-                                   Square            ksq,
-                                   const BoardState& before,
-                                   const BoardState& after,
-                                   const DiffType&   diff,
-                                   IndexList&        removed,
-                                   IndexList&        added) {
-    const u8  orient   = orientation(perspective, ksq);
-    const int newState = piece_state(after, perspective);
-    const int oldState = changes_material(diff) ? piece_state(before, perspective) : newState;
+void K14H9::append_changed_indices(Color           perspective,
+                                   const State&    before,
+                                   const DiffType& diff,
+                                   IndexList&      removed,
+                                   IndexList&      added) {
+    const auto& king   = KingInfos[perspective][before.ksq[perspective]];
+    const auto& row    = offset_row(perspective, before.material, king);
+    const u32   orient = king.orient;
 
-    if (type_of(diff.pc) != KING)
+    if (diff.pc == make_piece(perspective, KING))
     {
-        removed.push_back(u16(make_index(perspective, orient, diff.from, diff.pc, oldState)));
+        const Square theirKsq  = before.ksq[~perspective];
+        const Piece  theirKing = make_piece(~perspective, KING);
+        const auto&  newKing   = KingInfos[perspective][diff.to];
+        removed.push_back(index(row, orient, theirKsq, theirKing));
+        added.push_back(
+          index(offset_row(perspective, before.material, newKing), orient, theirKsq, theirKing));
+    }
+    else
+    {
+        removed.push_back(index(row, orient, diff.from, diff.pc));
         if (diff.to != SQ_NONE)
-            added.push_back(u16(make_index(perspective, orient, diff.to, diff.pc, newState)));
+            added.push_back(index(row, orient, diff.to, diff.pc));
     }
 
     if (diff.remove_sq != SQ_NONE)
-        removed.push_back(
-          u16(make_index(perspective, orient, diff.remove_sq, diff.remove_pc, oldState)));
+        removed.push_back(index(row, orient, diff.remove_sq, diff.remove_pc));
 
     if (diff.add_sq != SQ_NONE)
-        added.push_back(u16(make_index(perspective, orient, diff.add_sq, diff.add_pc, newState)));
-
-    if (oldState == newState)
-        return;
-
-    // Without a change of the heavy state, this only happens if a side loses its last pawn
-    Bitboard moved = square_bb(diff.from);
-    for (Square s : {diff.to, diff.remove_sq, diff.add_sq})
-        if (s != SQ_NONE)
-            moved |= s;
-
-    for (Color c : {WHITE, BLACK})
-        for (PieceType pt = PAWN; pt < KING; ++pt)
-        {
-            const Piece pc  = make_piece(c, pt);
-            const int   rel = int(pc) ^ (8 * perspective);
-            if (Offsets[oldState][rel] == Offsets[newState][rel])
-                continue;
-
-            for (Bitboard bb = before.pieces(c, pt) & after.pieces(c, pt) & ~moved; bb;)
-            {
-                const Square s = pop_lsb(bb);
-                removed.push_back(u16(make_index(perspective, orient, s, pc, oldState)));
-                added.push_back(u16(make_index(perspective, orient, s, pc, newState)));
-            }
-        }
-}
-
-bool K14H9::requires_refresh(const DiffType&   diff,
-                             Color             perspective,
-                             const BoardState& before,
-                             const BoardState& after) {
-    // Only moves of our king, promotions and captures of a rook or queen can matter
-    const bool candidate = diff.pc == make_piece(perspective, KING) || diff.to == SQ_NONE
-                        || (diff.remove_sq != SQ_NONE && type_of(diff.remove_pc) >= ROOK);
-
-    return candidate && cache_bucket(before, perspective) != cache_bucket(after, perspective);
+        added.push_back(index(row, orient, diff.add_sq, diff.add_pc));
 }
 
 }  // namespace Stockfish::Eval::NNUE::Features
