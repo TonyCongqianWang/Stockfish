@@ -100,7 +100,7 @@ def main(src, out_dir):
     king_pair = np.zeros((32, 9, 64, L1), np.int8)
     for i in range(32):
         pair = old[:, i, 10].astype(np.int16)
-        pair = np.clip(pair + pair[:, ksq[i]][:, None], -128, 127).astype(np.int8)
+        pair = np.clip(pair + pair[:, ksq[i]][:, None], -127, 127).astype(np.int8)
         pair[:, ksq[i]] = 0
         for h in range(9):
             king_pair[rank[i] * 4 + file[i], h] = pair[block(h // 3, h % 3)]
