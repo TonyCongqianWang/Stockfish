@@ -812,6 +812,7 @@ void Search::Worker::undo_null_move(Position& pos) { pos.undo_null_move(); }
 // Reset histories, usually before a new game
 void Search::Worker::clear() {
     mainHistory.fill(-5);
+    uncertaintyHistory.fill(0);
     captureHistory.fill(-731);
 
     // Each thread clears its part of the dynamically-sized shared histories.
@@ -1120,6 +1121,12 @@ Value Search::Worker::search(
         Value futilityMargin = futilityMult * depth
                              - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
                              + std::abs(correctionValue) / 187260;
+
+        if (eval - futilityMargin >= beta - 12 && eval - futilityMargin < beta + 32)
+        {
+            const int u = uncertaintyHistory[pos.pawn_key() % uncertaintyHistory.size()];
+            futilityMargin += std::clamp(u / 32, -12, 32);
+        }
 
         if (eval - futilityMargin >= beta)
             return (702 * beta + 322 * eval) / 1024;
@@ -1724,6 +1731,13 @@ moves_loop:  // When in check, search starts here
           std::clamp(int(bestValue - ss->staticEval) * depth * (bestMove ? 12 : 19) / 128,
                      -CORRECTION_HISTORY_LIMIT / 4, CORRECTION_HISTORY_LIMIT / 4);
         update_correction_history(pos, ss, *this, 1057 * bonus / 1024);
+
+        // Track the absolute error after correction, centered at 100 and scaled by 16.
+        if (depth >= 2 && !excludedMove && !is_decisive(bestValue))
+        {
+            auto& u = uncertaintyHistory[pos.pawn_key() % uncertaintyHistory.size()];
+            u += std::min(400, std::abs(bestValue - ss->staticEval)) - 100 - u / 16;
+        }
     }
 
     // The search is now complete
