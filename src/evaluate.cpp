@@ -36,12 +36,23 @@
 namespace Stockfish {
 
 // Applies material and rule50 scaling to the raw NNUE eval
+int Eval::ConvertSimplify = 0;
+
 static Value scale_evaluation(Value nnue, const Position& pos) {
     int v = nnue;
 
     // Scale the evaluation by total material
     int material = 521 * pos.count<PAWN>() + pos.non_pawn_material();
     v += i64(material) * v / 90649;
+
+    // Experimental: push the leading side towards simplification
+    if (Eval::ConvertSimplify && std::abs(v) > 200)
+    {
+        constexpr int StartMaterial =
+          521 * 16 + 2 * (2 * KnightValue + 2 * BishopValue + 2 * RookValue + QueenValue);
+        int           traded        = std::max(0, StartMaterial - material);
+        v += (v > 0 ? 1 : -1) * Eval::ConvertSimplify * traded / 64;
+    }
 
     // Damp down the evaluation linearly when shuffling
     v -= v * pos.rule50_count() / 189;

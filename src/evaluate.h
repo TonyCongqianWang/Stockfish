@@ -47,6 +47,10 @@ Value evaluate(const NNUE::Network&           network,
                const Position&                pos,
                Eval::NNUE::AccumulatorStack&  accumulators,
                Eval::NNUE::AccumulatorCaches& caches);
+// Experimental (research/easy_conversion): when one side is clearly ahead, reward
+// the leading side for material that has been traded off. 0 disables it.
+extern int ConvertSimplify;
+
 }  // namespace Eval
 
 }  // namespace Stockfish

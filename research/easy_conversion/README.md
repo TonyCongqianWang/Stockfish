@@ -1,0 +1,147 @@
+# Pilot study: preferring "easier to convert" moves when ahead
+
+**Question.** When Stockfish is clearly better, can it give up a few centipawns of objective
+eval to pick lines that are easier to convert under time pressure?
+
+**Short answer from the pilot.** Not with the simple approaches tried here. The results:
+
+1. Choosing one "easier" move at the root, among moves within 40–60 cp, had **no measurable
+   effect** on later conversion (about 3,000 playouts). How much conversion varied between
+   candidate moves was exactly what sampling noise predicts.
+2. Applying an "easy move" rule at every move through MultiPV is **very costly**. At the same
+   node budget, MultiPV-3 alone drops conversion from 0.45 to 0.27. The easiness rules on top
+   of it gained nothing measurable (each within ±1.3 points of MultiPV-3, CIs spanning zero).
+3. An eval-side **"trade down when ahead" knob** (`ConvertSimplify`) is the only lever with the
+   right *shape*: at a mild setting it lowers the loss rate and raises the draw rate under time
+   pressure (+2.1 points, not significant). At higher settings it clearly throws away wins
+   (−9 points at full strength).
+
+The takeaway: the preference has to act **inside the normal search, at every move, at
+near-zero node cost**. It cannot be a root-level filter bolted on through MultiPV.
+
+## Setup
+
+All scripts are in this directory. They drive `src/stockfish` through python-chess (`pip install chess`).
+
+| Step | Script | What it does |
+|---|---|---|
+| positions | `gen_positions.py` | Stockfish self-play from randomised openings (sampled from shallow MultiPV); keeps the first position after ply 18 with side-to-move eval of +150..+450 cp. **80 positions.** |
+| metrics | `metrics.py` | 400k-node MultiPV-6 search; *candidates* are moves within 60 cp of best and ≥ +120. Computes sharpness metrics per candidate (below). 28 positions have ≥ 2 candidates (91 candidates). |
+| phase 1 | `playout.py`, `analyse.py` | Plays each candidate out many times. The converting side is a *time-starved* engine (random small node budget per move); the defender is stronger. |
+| phase 2 | `policy_play.py`, `analyse_policy.py` | The converting side applies a selection policy at every move, using only free by-products of its own MultiPV-3 search. |
+| phase 3 | same, with `ConvertSimplify` | The converting side uses the experimental eval knob (single-PV, same budget). |
+
+"Time pressure" means a node budget, not a clock. Games are adjudicated at ±700 cp for 4 defender
+moves, at |eval| ≤ 15 for 10 moves after ply 60, or at 200 plies.
+
+### Sharpness metrics tested (phase 1)
+
+| metric | definition | "easier" if |
+|---|---|---|
+| `soft` | after move + best reply: expected score (from Stockfish's WDL) when *we* pick a reply by softmax(τ = 60 cp) over the top 8 | high |
+| `breadth` | after move + best reply: number of our moves within 50 cp of best | high |
+| `gap` | sum of (best − 2nd best) at our next 3 decision points along the PV (only-move density) | low |
+| `volatility` | std-dev of the move's score over iterative-deepening depths 5..16 | low |
+| `shallow_swing` | abs(depth-4 score − final score) | low |
+| `opp_forcing` | opponent checks + captures available after the move | low |
+| `opp_breadth` | opponent replies within 50 cp of their best | low |
+| `material` | non-pawn material at the end of the PV (simplification) | low |
+
+## Results
+
+### Phase 1: one root choice, then normal play (within-position analysis)
+
+| setting (us vs defender nodes) | games | mean conversion | between-candidate variance | sampling-noise variance |
+|---|---|---|---|---|
+| hard: 150–800 vs 8k–16k | 1456 | 0.13 | 0.0023 | 0.0060 |
+| mild: 300–1200 vs 800–2500 | 2184 | 0.48 | 0.0093 | 0.0093 |
+| symmetric: 200–1000 vs 200–1000 | 1456 | 0.75 | 0.0094 | 0.0106 |
+
+In no setting was there more variation between candidate moves than noise explains. Within-position
+correlations between each metric and conversion were all |r| ≤ 0.2, and every bootstrap CI but one
+spans zero. The exception was `material` in the hard setting (r = −0.21, i.e. *keeping* material
+helped), which did not replicate in the other settings. Picking by any metric instead of the top
+eval changed conversion by at most ±2.5 points, with CIs covering zero. The "oracle" gain (picking
+the best-scoring candidate after the fact) matches selection on noise.
+
+The reading: among near-equal moves, the single choice is drowned out by the ~100 plies that
+follow. Also, in 52 of 80 positions only one move stayed within 40–60 cp *and* winning, so a
+root-level filter often has nothing to choose from.
+
+### Phase 2: policy at every move, MultiPV-3 at equal budget (us 1000–2500, defender 3000–6000 nodes; 2760 games, paired)
+
+| policy | score | W / D / L % | vs base |
+|---|---|---|---|
+| base (single PV) | 0.450 | 19 / 52 / 29 | — |
+| MultiPV-3, max eval | 0.269 | 7 / 39 / 54 | −0.181 [−0.23, −0.13] |
+| MultiPV-3, min opponent forcing moves | 0.262 | 7 / 38 / 55 | −0.007 vs MultiPV |
+| MultiPV-3, min score volatility | 0.256 | 7 / 38 / 55 | −0.013 vs MultiPV |
+| MultiPV-3, min material at PV end | 0.268 | 7 / 39 / 54 | −0.001 vs MultiPV |
+
+Rules applied only when eval ≥ +150, choosing among moves within 40 cp.
+
+### Phase 3: `ConvertSimplify` eval knob (single PV, same budgets)
+
+| policy | pressure (2208 games) | W / D / L % | full strength 8k–16k both (828 games) | W / D / L % |
+|---|---|---|---|---|
+| base | 0.475 | 23 / 49 / 28 | 0.836 | 70 / 27 / 3 |
+| CS = 1 | +0.021 [−0.015, +0.061] | 23 / 54 / 24 | −0.010 [−0.05, +0.04] | 67 / 32 / 1 |
+| CS = 3 | +0.005 [−0.033, +0.042] | 23 / 50 / 27 | −0.034 [−0.08, +0.01] | 63 / 35 / 2 |
+| CS = 6 | −0.031 [−0.076, +0.018] | 19 / 50 / 30 | −0.092 [−0.14, −0.05] | 51 / 46 / 2 |
+
+`ConvertSimplify` (in `src/evaluate.cpp`, UCI option, default 0 = off, bench unchanged) works
+like this: when |eval| exceeds about 1 pawn, it adds `k * tradedMaterial / 64` in the leader's
+favour. Note that Stockfish's `scale_evaluation` already does the *opposite* (eval is amplified
+by total material), which slightly discourages trades for the leading side.
+
+The pattern is classic risk aversion: fewer losses, more draws, fewer wins. At k = 1 the pressure
+result is mildly positive and the full-strength cost is within noise. It is not significant with
+this sample.
+
+## Ideas, ranked by what the pilot suggests
+
+1. **Eval/search-side shaping that is free at every node** (most promising). Variants:
+   - the simplification bonus above, but gated on *win probability* rather than raw eval, and
+     scaled by phase;
+   - a "practical eval": fit P(convert | eval, material, phase, features) on low-node
+     self-play (the playout harness here produces exactly that data), and use it to bend the
+     eval curve when ahead. This is a "weak-player WDL model", in contrast to Stockfish's
+     objective WDL model;
+   - penalties for leaving our own king exposed, or for allowing opponent checks, while ahead.
+     This is the in-search version of `opp_forcing`.
+2. **In-search sharpness signals at near-zero cost.** Count singular extensions and
+   double/triple extensions on *our* side in the subtree of each root move (only-move density,
+   measured where the search already finds it), or use the `RootMove` score EMA/variance
+   (`averageScore`, `meanSquaredScore`) and node share (`effort`). Use them for a tie-break
+   between root moves whose bounds are close. Unlike MultiPV, this needs a cheap way to get
+   near-exact scores for the 2nd–3rd moves, e.g. a reduced-depth verification search for only
+   the runner-up at the end of each iteration.
+3. **Soft-max backup at our nodes** (expected value under our own noisy play). This is the
+   principled model, but it fights alpha-beta and costs a lot; only worth it as a root-only,
+   shallow layer.
+4. **Root-level filters through MultiPV** (what phases 1–2 tested): not recommended. The
+   choice rarely exists, has little effect, and MultiPV is too expensive at short time controls.
+
+## Caveats
+
+- A node-limited Stockfish is a poor proxy for a human in time trouble. Humans fail mainly on
+  long forcing tactics and king safety, which this proxy handles well even at 500 nodes. Using a
+  human-like move model (e.g. Maia-style) as "us" would be the most important change to the
+  method.
+- The samples are small: 80 positions in total, 28 with real choices. The positions come from
+  Stockfish self-play, not real games.
+- The seeds use Python's per-process `hash()`. Runs are paired within a run but not reproducible
+  across runs (e.g. base = 0.450 vs 0.475 in two runs of the same setup).
+
+## Reproduce
+
+```bash
+cd src && make -j build ARCH=x86-64-avx2 && cd ../research/easy_conversion
+pip install chess numpy
+python3 gen_positions.py 0 160      # then merge more seed ranges if desired
+python3 metrics.py
+python3 playout.py mild 24 && python3 analyse.py mild
+python3 policy_play.py 8                                  # phase 2
+python3 policy_play.py 8 base,cs1,cs3,cs6 pressure2       # phase 3
+python3 analyse_policy.py policy_results_pressure2.json
+```

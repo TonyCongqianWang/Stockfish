@@ -106,6 +106,12 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
 
     options.add("Skill Level", Option(20, 0, 20));
 
+    options.add(  //
+      "ConvertSimplify", Option(0, 0, 16, [](const Option& o) {
+          Eval::ConvertSimplify = int(o);
+          return std::nullopt;
+      }));
+
     options.add("Move Overhead", Option(10, 0, 5000));
 
     options.add("nodestime", Option(0, 0, 10000));
