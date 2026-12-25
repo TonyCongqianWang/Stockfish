@@ -26,7 +26,7 @@ validate_network() {
 }
 
 fetch_network() {
-  _filename="$(get_nnue_filename "$1")"
+  _filename="$1"
 
   if [ -z "$_filename" ]; then
     >&2 echo "NNUE file name not found for: $1"
@@ -74,7 +74,14 @@ fetch_network() {
   return 1
 }
 
-fetch_network EvalFileDefaultName || exit 1
+# The experimental K14M9 net is generated locally from its published K32H3 source.
+default_net="$(get_nnue_filename EvalFileDefaultName)"
+if [ "$default_net" = "nn-97f45c73f64d.nnue" ] && ! { [ -f "$default_net" ] && validate_network "$default_net"; }; then
+  source_net=nn-f12a5c2e781c.nnue
+  fetch_network "$source_net" || exit 1
+  python3 ../scripts/convert_net_k14m9.py "$source_net" . || exit 1
+fi
+fetch_network "$default_net" || exit 1
 
 if [ "$1" = "0" ]; then
     DUMP_FILE=universal/network_dump.inc
