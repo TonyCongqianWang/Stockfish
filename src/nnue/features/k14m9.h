@@ -16,10 +16,10 @@
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Definition of input features K14H9 of NNUE evaluation function
+// Definition of input features K14M9 of NNUE evaluation function
 
-#ifndef NNUE_FEATURES_K14H9_H_INCLUDED
-#define NNUE_FEATURES_K14H9_H_INCLUDED
+#ifndef NNUE_FEATURES_K14M9_H_INCLUDED
+#define NNUE_FEATURES_K14M9_H_INCLUDED
 
 #include <array>
 
@@ -33,7 +33,7 @@ class Position;
 
 namespace Stockfish::Eval::NNUE::Features {
 
-// Feature K14H9: Combination of the own king bucket (14, mirrored such that the
+// Feature K14M9: Combination of the own king bucket (14, mirrored such that the
 // king is always on e..h files), a material state and piece-square positions.
 // Every piece type only distinguishes the material states which are relevant
 // for it.
@@ -48,7 +48,7 @@ namespace Stockfish::Eval::NNUE::Features {
 //
 // The features of the kings are stored in the king bucket, so an own king move
 // within a bucket is updated like the move of any other piece.
-class K14H9 {
+class K14M9 {
    public:
     // Hash value embedded in the evaluation file
     static constexpr u32 HashValue = 0x3d92c5b7u;
@@ -130,4 +130,4 @@ class K14H9 {
 
 }  // namespace Stockfish::Eval::NNUE::Features
 
-#endif  // #ifndef NNUE_FEATURES_K14H9_H_INCLUDED
+#endif  // #ifndef NNUE_FEATURES_K14M9_H_INCLUDED

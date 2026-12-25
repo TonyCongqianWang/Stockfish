@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Project a K32H3 net onto the K14H9 input layout.
+"""Project a K32H3 net onto the K14M9 input layout.
 
 Gives an untrained net for speed tests and as a starting point for training. King squares which
 now share a bucket are averaged, and all new material states start from the block they had before.
 
-Usage: convert_net_k14h9.py nn-f12a5c2e781c.nnue src
+Usage: convert_net_k14m9.py nn-f12a5c2e781c.nnue src
 """
 
 import hashlib
@@ -78,7 +78,7 @@ def main(src, out_dir):
     def block(us, them):
         return 2 if them == 2 else int(us > 0 or them > 0)
 
-    # Heavy state (own, enemy) of each stored material state, see K14H9
+    # Heavy state (own, enemy) of each stored material state, see K14M9
     minor = [(2, 0), (2, 1), (2, 2), (0, 2), (1, 2)]
     minor += [(0, 0)] * 4 + [(1, 1)] * 4 + [(1, 0)] * 2 + [(0, 1)] * 2
     rook = [(2, 0), (2, 1), (2, 2), (1, 2)] + [(1, 1)] * 4 + [(1, 0)] * 2
