@@ -347,6 +347,8 @@ class Worker {
     ContinuationHistory (&continuationHistory)[2][2];
 
    private:
+    std::array<i16, 16384> uncertaintyHistory;
+
     bool iterative_deepening();
     void search_aspiration_window(Stack* ss, usize multiPV, int searchAgainCounter);
 
