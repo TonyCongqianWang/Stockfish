@@ -64,13 +64,16 @@ class K32H3 {
 
    public:
     // Hash value embedded in the evaluation file
-    static constexpr u32 HashValue = 0xab005cefu;
+    static constexpr u32 HashValue = 0xab5031e6u;
 
     // Piece-square block of a perspective, in order of increasing heavy material:
     //   0: no rook or queen on the board,
     //   1: some rook or queen on the board, but the opponent has no queen,
     //   2: the opponent has a queen.
-    static constexpr int NumBlocks = 3;
+    // K32H3P cache keys 3, 4 and 5 replace only the enemy pawn plane.
+    // 3: H0 with fewer than two sides holding minors.
+    // 4, 5: H1 with one or zero sides holding minors, respectively.
+    static constexpr int NumBlocks = 6;
 
     // Block of each perspective
     using BlockState = std::array<u8, COLOR_NB>;
@@ -83,11 +86,20 @@ class K32H3 {
       static_cast<IndexType>(SQUARE_NB / 2) * static_cast<IndexType>(PS_NB);
 
     static constexpr IndexType block_offset(int block) {
-        return IndexType(block) * BlockDimensions;
+        // Extended keys address both H0 and H1 relative to the start of H0.
+        return block < 3 ? IndexType(block) * BlockDimensions : 0;
     }
 
     // Number of feature dimensions (67,584 piece-squares)
-    static constexpr IndexType Dimensions = NumBlocks * BlockDimensions;
+    static constexpr IndexType Dimensions = 3 * BlockDimensions;
+
+    // H0 cannot contain heavy pieces. Its planes 6..8 store the three splits.
+    static constexpr u16 piece_offset(int block, int color, int pc) {
+        const u16 plane = PieceSquareIndex[color][pc];
+        if (block >= 3 && plane == PS_B_PAWN)
+            return u16((block + 3) * SQUARE_NB);
+        return u16(plane + (block >= 4 ? BlockDimensions : 0));
+    }
 
 #define B(v) (v * PS_NB)
     // clang-format off
@@ -117,17 +129,19 @@ class K32H3 {
                               Bitboard                            addedBB,
                               Color                               perspective,
                               Square                              ksq,
+                              int                                 block,
                               IndexList&                          removed,
                               IndexList&                          added);
 #endif
 
     // Index of a feature within its block for a given king position and another piece
     // on some square
-    static IndexType make_index(Color perspective, Square s, Piece pc, Square ksq);
+    static IndexType make_index(Color perspective, Square s, Piece pc, Square ksq, int block);
 
     // List the rows of recently changed features, the other way round if the last move is taken back
     static void list_changed_rows(Color             perspective,
                                   Square            ksq,
+                                  int               block,
                                   const DiffType&   diff,
                                   const WeightType* weights,
                                   RowLists&         lists,

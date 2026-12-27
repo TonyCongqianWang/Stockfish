@@ -74,7 +74,13 @@ fetch_network() {
   return 1
 }
 
-fetch_network EvalFileDefaultName || exit 1
+# The experimental network starts with the published K32H3 pawn rows.
+net=$(get_nnue_filename EvalFileDefaultName)
+if [ ! -f "$net" ] || ! validate_network "$net"; then
+  fetch_network EvalFileBootstrap || exit 1
+  python3 ../scripts/convert_k32h3p.py "$(get_nnue_filename EvalFileBootstrap)" || exit 1
+  [ -f "$net" ] && validate_network "$net" || exit 1
+fi
 
 if [ "$1" = "0" ]; then
     DUMP_FILE=universal/network_dump.inc

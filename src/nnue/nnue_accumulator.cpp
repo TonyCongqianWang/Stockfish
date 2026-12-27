@@ -542,7 +542,7 @@ void update_accumulator_incremental(Color                     perspective,
     const auto*    thrWeights = featureTransformer.threatAndPpWeights.data();
 
     RowLists lists;
-    PSQFeatureSet::list_changed_rows(perspective, ksq, dirties.dirtyPiece, psqWeights, lists,
+    PSQFeatureSet::list_changed_rows(perspective, ksq, psqBlock, dirties.dirtyPiece, psqWeights, lists,
                                      !Forward);
     ThreatFeatureSet::list_changed_rows(perspective, ksq, dirties.dirtyThreats, thrWeights, lists,
                                         !Forward);
@@ -571,9 +571,9 @@ void update_accumulator_incremental_both(const FeatureTransformer& featureTransf
     const auto* thrWeights = featureTransformer.threatAndPpWeights.data();
     RowLists    white, black;
 
-    PSQFeatureSet::list_changed_rows(WHITE, white_ksq, target_state.dirtyPiece,
+    PSQFeatureSet::list_changed_rows(WHITE, white_ksq, whiteBlock, target_state.dirtyPiece,
                                      featureTransformer.psq_weights(whiteBlock), white, false);
-    PSQFeatureSet::list_changed_rows(BLACK, black_ksq, target_state.dirtyPiece,
+    PSQFeatureSet::list_changed_rows(BLACK, black_ksq, blackBlock, target_state.dirtyPiece,
                                      featureTransformer.psq_weights(blackBlock), black, false);
     ThreatFeatureSet::list_changed_rows_both(white_ksq, black_ksq, target_state.dirtyThreats,
                                              thrWeights, white, black);
@@ -698,6 +698,7 @@ void update_cache_entry(AccumulatorCaches::Entry&           entry,
                         Square                              ksq,
                         const std::array<Piece, SQUARE_NB>& pieces,
                         Bitboard                            pieceBB,
+                        int                                 block,
                         const WeightType*                   weights) {
     const Bitboard changedBB = get_changed_pieces(entry.pieces, pieces);
     if (!changedBB)
@@ -709,7 +710,7 @@ void update_cache_entry(AccumulatorCaches::Entry&           entry,
 
 #if defined(USE_AVX512ICL)
     PSQFeatureSet::IndexList removed, added;
-    PSQFeatureSet::write_indices(entry.pieces, pieces, removedBB, addedBB, perspective, ksq,
+    PSQFeatureSet::write_indices(entry.pieces, pieces, removedBB, addedBB, perspective, ksq, block,
                                  removed, added);
 
     for (const auto index : removed)
@@ -718,7 +719,7 @@ void update_cache_entry(AccumulatorCaches::Entry&           entry,
         lists.push(RowLists::fetched_row(weights, index), true);
 #else
     const auto push = [&](Square sq, Piece pc, bool add) {
-        const auto index = PSQFeatureSet::make_index(perspective, sq, pc, ksq);
+        const auto index = PSQFeatureSet::make_index(perspective, sq, pc, ksq, block);
         lists.push(RowLists::fetched_row(weights, index), add);
     };
 
@@ -780,7 +781,7 @@ void update_accumulator_refresh_cache(Color                     perspective,
     const auto*  thrWeights = featureTransformer.threatAndPpWeights.data();
 
     update_cache_entry(entry, perspective, ksq, pos.piece_array(), pos.pieces(),
-                       featureTransformer.psq_weights(psqBlock));
+                       psqBlock, featureTransformer.psq_weights(psqBlock));
 
     RowLists lists;
     ThreatFeatureSet::list_active_rows(perspective, pos, thrWeights, lists);
@@ -844,9 +845,9 @@ bool AccumulatorStack::try_hybrid_update(Color                     perspective,
     auto& newEntry = cache[psqBlock][ksq][perspective];
 
     update_cache_entry(oldEntry, perspective, oldKsq, previousPieces, previousPieceBB,
-                       featureTransformer.psq_weights(oldBlock));
+                       oldBlock, featureTransformer.psq_weights(oldBlock));
     update_cache_entry(newEntry, perspective, ksq, pieces, pieceBB,
-                       featureTransformer.psq_weights(psqBlock));
+                       psqBlock, featureTransformer.psq_weights(psqBlock));
 
     // Changing the threats and pp features of the old accumulator gives all the threats and pp
     // weights that we need
