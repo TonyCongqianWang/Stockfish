@@ -1,0 +1,117 @@
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -118,6 +118,18 @@
+           return std::nullopt;
+       }));
+ 
++    options.add(  //
++      "RiskAversion", Option(0, 0, 400, [](const Option& o) {
++          Eval::RiskAversion = int(o);
++          return std::nullopt;
++      }));
++
++    options.add(  //
++      "PlayerNoise", Option(0, 0, 400, [](const Option& o) {
++          Eval::PlayerNoise = int(o);
++          return std::nullopt;
++      }));
++
+     options.add("Move Overhead", Option(10, 0, 5000));
+ 
+     options.add("nodestime", Option(0, 0, 10000));
+--- a/src/evaluate.cpp
++++ b/src/evaluate.cpp
+@@ -38,6 +38,8 @@
+ // Applies material and rule50 scaling to the raw NNUE eval
+ int Eval::ConvertSimplify = 0;
+ int Eval::TrapPenalty     = 0;
++int Eval::RiskAversion    = 0;
++int Eval::PlayerNoise     = 0;
+ 
+ static Value scale_evaluation(Value nnue, const Position& pos) {
+     int v = nnue;
+--- a/src/evaluate.h
++++ b/src/evaluate.h
+@@ -56,6 +56,11 @@
+ // 0 disables it.
+ extern int TrapPenalty;
+ 
++// Experimental: risk aversion. Static eval is shifted by 0.5 * sigma^2 * E''(v)/E'(v) where E is
++// the expected-score curve and sigma^2 = (RiskAversion% * volatility)^2 + PlayerNoise^2.
++extern int RiskAversion;
++extern int PlayerNoise;
++
+ }  // namespace Eval
+ 
+ }  // namespace Stockfish
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -123,6 +123,43 @@
+     return 14120 * pcv + 9650 * micv + 12401 * (wnpcv + bnpcv) + cntcv;
+ }
+ 
++// Experimental risk aversion (see Eval::RiskAversion)
++constexpr int    VolSize = 1 << 16;
++thread_local int volHist[VolSize];  // EMA of |search value - static eval|, internal units
++
++struct RiskTable {
++    double g[6001];  // E''(v) / E'(v) for v in [-3000, 3000]
++    RiskTable() {
++        const double a = 300, b = 60;
++        for (int i = 0; i <= 6000; ++i)
++        {
++            double v = i - 3000;
++            double W = 1 / (1 + std::exp((a - v) / b)), L = 1 / (1 + std::exp((a + v) / b));
++            double num = W * (1 - W) * (1 - 2 * W) - L * (1 - L) * (1 - 2 * L);
++            double den = b * (W * (1 - W) + L * (1 - L));
++            g[i]       = den > 0 ? num / den : (v > 0 ? -1 / b : 1 / b);
++        }
++    }
++};
++const RiskTable riskTable;
++
++Value risk_adjust(Value v, const Position& pos) {
++    if (!Eval::RiskAversion && !Eval::PlayerNoise)
++        return v;
++    const double sh  = double(Eval::RiskAversion) / 100 * volHist[pos.pawn_key() & (VolSize - 1)];
++    const double sp  = Eval::PlayerNoise;
++    const double s2  = sh * sh + sp * sp;
++    const int    idx = std::clamp(int(v), -3000, 3000) + 3000;
++    const int    d   = std::clamp(int(0.5 * s2 * riskTable.g[idx]), -150, 150);
++    return std::clamp(v + d, VALUE_TB_LOSS_IN_MAX_PLY + 1, VALUE_TB_WIN_IN_MAX_PLY - 1);
++}
++
++void update_volatility(const Position& pos, Value bestValue, Value staticEval, Depth depth) {
++    int& e = volHist[pos.pawn_key() & (VolSize - 1)];
++    int  t = std::min(std::abs(bestValue - staticEval), 600);
++    e += (t - e) * std::min(4 + depth, 16) / 64;
++}
++
+ // Add correctionHistory value to raw staticEval and guarantee evaluation
+ // does not hit the tablebase range.
+ Value to_corrected_static_eval(const Value v, const int cv) {
+@@ -949,6 +986,7 @@
+         // Never assume anything about values stored in TT
+         unadjustedStaticEval = is_valid(ttData.eval) ? ttData.eval : evaluate(pos);
+         ss->staticEval       = to_corrected_static_eval(unadjustedStaticEval, correctionValue);
++        ss->staticEval       = risk_adjust(ss->staticEval, pos);
+         // ttValue can be used as a better position evaluation
+         eval = supports_eval_adjustment(ttData, ss->staticEval) ? ttData.value : ss->staticEval;
+ 
+@@ -1724,6 +1762,8 @@
+     if (!ss->inCheck && !(bestMove && pos.capture(bestMove))
+         && (bestValue > ss->staticEval) == bool(bestMove))
+     {
++        if (!is_decisive(bestValue))
++            update_volatility(pos, bestValue, ss->staticEval, depth);
+         auto bonus =
+           std::clamp(int(bestValue - ss->staticEval) * depth * (bestMove ? 12 : 19) / 128,
+                      -CORRECTION_HISTORY_LIMIT / 4, CORRECTION_HISTORY_LIMIT / 4);
+@@ -1809,6 +1849,7 @@
+         // Never assume anything about values stored in TT
+         unadjustedStaticEval = is_valid(ttData.eval) ? ttData.eval : evaluate(pos);
+         ss->staticEval       = to_corrected_static_eval(unadjustedStaticEval, correctionValue);
++        ss->staticEval       = risk_adjust(ss->staticEval, pos);
+ 
+         // ttValue can be used as a better position evaluation
+         bestValue = supports_eval_adjustment(ttData, ss->staticEval) && !is_decisive(ttData.value)

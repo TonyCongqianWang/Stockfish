@@ -37,6 +37,7 @@ namespace Stockfish {
 
 // Applies material and rule50 scaling to the raw NNUE eval
 int Eval::ConvertSimplify = 0;
+int Eval::TrapPenalty     = 0;
 
 static Value scale_evaluation(Value nnue, const Position& pos) {
     int v = nnue;

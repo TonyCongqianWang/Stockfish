@@ -216,3 +216,19 @@ was ≥ +250 (that happened on ~60% of our moves).
   to gain (0.92).
 - To pay off, the stability information must come without MultiPV, e.g. from the single-PV
   iteration history plus one cheap verification of the previously stable best move.
+
+## Change of yardstick: equal-budget engine matches
+
+The target is an engine patch, so Stockfish's WDL model *is* the right yardstick. The playouts
+above (a node-starved side against a stronger defender) describe that handicap, not engine play,
+and are weak evidence for a patch. The earlier remarks about human players and about the WDL model
+hiding a "zone where games are thrown away" should be read in that light.
+
+`exp_match.py` / `analyse_match.py` play patched vs base at equal nodes, both sides of each
+position, starting from evals 0..+250 cp. Variants: stability preference from single-PV history
+(`stab_trust`, `stab_verify`), `TrapPenalty` (UCI option, default 0, bench unchanged), and
+`RiskAversion` / `PlayerNoise` (`risk_aversion.patch`, not applied to `src/`; build it and pass
+the binary through `SF_ENGINE`). `exp_round2.py` is the handicapped version of this test; it was
+stopped before finishing and has no results.
+
+**Status: first match (10k nodes) still running, no results yet.**

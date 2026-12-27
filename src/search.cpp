@@ -1241,6 +1241,7 @@ moves_loop:  // When in check, search starts here
     value = bestValue;
 
     int moveCount = 0;
+    int trapCount = 0;  // experimental, see Eval::TrapPenalty
 
     // Step 14. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
@@ -1516,7 +1517,10 @@ moves_loop:  // When in check, search starts here
                 newDepth += doDeeperSearch - doShallowerSearch;
 
                 if (newDepth > d)
+                {
                     value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
+                    trapCount += value <= alpha;
+                }
 
                 // Post LMR continuation history updates
                 update_continuation_histories(ss, movedPiece, move.to_sq(), 1305);
@@ -1637,6 +1641,11 @@ moves_loop:  // When in check, search starts here
     // Step 23. Check for mate and stalemate, otherwise update best move and history stats
 
     assert(moveCount || !ss->inCheck || excludedMove || !MoveList<ALL>(pos).size());
+
+    // Experimental: a node where the side to move has tempting moves that only fail
+    // at full depth (traps) is practically worse for that side.
+    if (Eval::TrapPenalty && trapCount && !rootNode && !excludedMove && !is_decisive(bestValue))
+        bestValue -= Eval::TrapPenalty * std::min(trapCount, 3);
 
     // Adjust best value for fail high cases
     if (!is_decisive(bestValue) && bestValue > beta && alpha != -VALUE_INFINITE

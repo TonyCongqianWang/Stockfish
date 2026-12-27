@@ -51,6 +51,11 @@ Value evaluate(const NNUE::Network&           network,
 // the leading side for material that has been traded off. 0 disables it.
 extern int ConvertSimplify;
 
+// Experimental (research/easy_conversion): penalty, in internal units, per "trap" found at a
+// node, i.e. a reduced move that fails high at reduced depth but fails low at full depth.
+// 0 disables it.
+extern int TrapPenalty;
+
 }  // namespace Eval
 
 }  // namespace Stockfish

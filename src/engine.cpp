@@ -112,6 +112,12 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
           return std::nullopt;
       }));
 
+    options.add(  //
+      "TrapPenalty", Option(0, 0, 200, [](const Option& o) {
+          Eval::TrapPenalty = int(o);
+          return std::nullopt;
+      }));
+
     options.add("Move Overhead", Option(10, 0, 5000));
 
     options.add("nodestime", Option(0, 0, 10000));
