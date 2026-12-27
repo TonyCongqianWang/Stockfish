@@ -276,10 +276,20 @@ type-free signals from one 20k-node search predict what a time-starved leader (1
   Q 0.467, R 0.468, B 0.492, N 0.465.
 - `ceiling.py` gives the W/D/L split and how much of the variance is predictable at all.
 
-## Milder handicap at several budgets (running)
+## Milder handicap at several budgets
 
 1k nodes is far too low and 15x far too harsh, so `exp_levels.py` / `analyse_levels.py` repeat the
 test with a fixed 3x handicap at leader budgets 5k, 20k and 80k, on the 354 positions with eval
 < +250. New type-free signal: *decision loss*, the expected score (and cp) that a cold 5k/20k-node
 search gives away at the leader's first 6 decisions along a strong line, judged by 200k-node
-searches. No results yet.
+searches. The 80k level is still running.
+
+Results at 5k and 20k (`levels_results.txt`, `material_results.txt`):
+
+- Decision loss points the expected way but adds nothing out of sample (R2 0.098 -> 0.099 at 5k,
+  0.340 -> 0.335 at 20k). The other search signals do not help either.
+- "Less material converts better" is significant at both budgets, but it is piece type, not
+  material as such: with type held fixed, pawn count has no effect.
+- At 20k, queen endgames score 0.098 [0.050, 0.147] below rook endgames at equal eval; at 5k they do
+  not differ. At 5k bishop (+0.075) and knight (+0.037) endgames score higher than rook; at 20k
+  they do not. This revises the 1k-node finding that queen endgames are not harder.

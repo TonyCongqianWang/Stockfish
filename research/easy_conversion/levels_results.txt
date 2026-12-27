@@ -1,0 +1,22 @@
+
+== leader 5000 vs defender 15000: 354 positions x 3 games  W/D/L 16/83/1%  score 0.573  max R2 0.38
+   decision loss, WDL (5000)      per SD -0.012 [-0.026,+0.002]
+   decision loss, log cp (5000)   per SD -0.015 [-0.029,-0.002]
+   depth                          per SD +0.001 [-0.009,+0.013]
+   eval_err                       per SD -0.007 [-0.019,+0.004]
+   volatility                     per SD -0.004 [-0.015,+0.008]
+   drift                          per SD +0.011 [-0.001,+0.025]
+   bm_changes                     per SD +0.003 [-0.009,+0.017]
+   material                       per SD -0.023 [-0.032,-0.013]
+   out-of-sample R2: eval 0.098 | +decision loss 0.099 | +generic 0.113 | +all 0.117
+
+== leader 20000 vs defender 60000: 354 positions x 3 games  W/D/L 37/63/0%  score 0.683  max R2 0.56
+   decision loss, WDL (20000)     per SD -0.011 [-0.028,+0.007]
+   decision loss, log cp (20000)  per SD -0.008 [-0.025,+0.008]
+   depth                          per SD +0.001 [-0.015,+0.017]
+   eval_err                       per SD -0.011 [-0.025,+0.003]
+   volatility                     per SD -0.012 [-0.029,+0.003]
+   drift                          per SD +0.005 [-0.011,+0.021]
+   bm_changes                     per SD +0.003 [-0.011,+0.019]
+   material                       per SD -0.028 [-0.042,-0.014]
+   out-of-sample R2: eval 0.340 | +decision loss 0.335 | +generic 0.344 | +all 0.340

@@ -1,0 +1,12 @@
+leader 5000
+   material                           -0.023 [-0.032,-0.013]
+   pawn count, type held fixed        -0.004 [-0.016,+0.009]
+   queen vs rook, pawns held fixed    -0.005 [-0.034,+0.022]
+   bishop vs rook, pawns held fixed   +0.075 [+0.039,+0.113]
+   knight vs rook, pawns held fixed   +0.037 [+0.010,+0.063]
+leader 20000
+   material                           -0.028 [-0.042,-0.014]
+   pawn count, type held fixed        -0.005 [-0.019,+0.009]
+   queen vs rook, pawns held fixed    -0.098 [-0.147,-0.050]
+   bishop vs rook, pawns held fixed   -0.002 [-0.045,+0.038]
+   knight vs rook, pawns held fixed   -0.012 [-0.053,+0.028]
