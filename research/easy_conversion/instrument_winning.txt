@@ -1,0 +1,50 @@
+Mean #3: Total 426539 Mean 0.0145731
+Mean #4: Total 152 Mean 0.0131579
+Mean #5: Total 8107 Mean 0.0103614
+Mean #6: Total 360905 Mean 0.0136269
+Mean #7: Total 462552 Mean 0.0147529
+Mean #16: Total 41617 Mean 5.72341
+Mean #17: Total 40481 Mean 8.15007
+Mean #18: Total 126698 Mean 11.1282
+Mean #20: Total 14419 Mean 4.75484
+Hit #0: Total 3 Hits 0 Hit Rate (%) 0
+Hit #1: Total 436 Hits 68 Hit Rate (%) 15.5963
+Hit #2: Total 27654 Hits 4407 Hit Rate (%) 15.9362
+Hit #3: Total 36897 Hits 6226 Hit Rate (%) 16.874
+Hit #4: Total 10 Hits 2 Hit Rate (%) 20
+Hit #5: Total 458 Hits 84 Hit Rate (%) 18.3406
+Hit #6: Total 26460 Hits 4964 Hit Rate (%) 18.7604
+Hit #7: Total 35185 Hits 6841 Hit Rate (%) 19.4429
+Hit #8: Total 157 Hits 0 Hit Rate (%) 0
+Hit #9: Total 7648 Hits 58 Hit Rate (%) 0.758368
+Hit #10: Total 340536 Hits 3893 Hit Rate (%) 1.1432
+Hit #11: Total 426539 Hits 5450 Hit Rate (%) 1.27773
+Hit #12: Total 152 Hits 2 Hit Rate (%) 1.31579
+Hit #13: Total 8107 Hits 73 Hit Rate (%) 0.900456
+Hit #14: Total 363542 Hits 4282 Hit Rate (%) 1.17786
+Hit #15: Total 462552 Hits 6103 Hit Rate (%) 1.31942
+Hit #16: Total 41742 Hits 24558 Hit Rate (%) 58.8328
+Hit #17: Total 40688 Hits 18662 Hit Rate (%) 45.8661
+Hit #18: Total 126963 Hits 63513 Hit Rate (%) 50.0248
+Hit #19: Total 41742 Hits 14616 Hit Rate (%) 35.0151
+Hit #20: Total 41742 Hits 14512 Hit Rate (%) 34.7659
+Hit #21: Total 14512 Hits 11663 Hit Rate (%) 80.368
+Hit #22: Total 11663 Hits 11036 Hit Rate (%) 94.624
+Hit #23: Total 27230 Hits 12895 Hit Rate (%) 47.3559
+Hit #24: Total 22592 Hits 1765 Hit Rate (%) 7.8125
+Hit #25: Total 22592 Hits 3118 Hit Rate (%) 13.8013
+Hit #26: Total 41742 Hits 10486 Hit Rate (%) 25.121
+Hit #27: Total 10486 Hits 8751 Hit Rate (%) 83.4541
+Mean #0: Total 157 Mean 0
+Mean #1: Total 7648 Mean 0.00889121
+Mean #2: Total 340536 Mean 0.0129032
+Mean #3: Total 426539 Mean 0.0145731
+Mean #4: Total 152 Mean 0.0131579
+Mean #5: Total 8107 Mean 0.0103614
+Mean #6: Total 363542 Mean 0.013605
+Mean #7: Total 462552 Mean 0.0147529
+Mean #16: Total 41742 Mean 5.7187
+Mean #17: Total 40688 Mean 8.14493
+Mean #18: Total 126963 Mean 11.1289
+Mean #20: Total 14512 Mean 4.74676
+Nodes searched  : 9627561

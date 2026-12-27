@@ -145,3 +145,18 @@ python3 policy_play.py 8                                  # phase 2
 python3 policy_play.py 8 base,cs1,cs3,cs6 pressure2       # phase 3
 python3 analyse_policy.py policy_results_pressure2.json
 ```
+
+## Follow-up: in-search instrumentation (traps, singular extensions)
+
+`instrument_traps_se.patch` is a temporary debug patch to `src/search.cpp`; it is not applied
+in the committed tree. Raw `dbg_print` output:
+`instrument_bench.txt` (bench, depth 13) and `instrument_winning.txt` (the 80 positions, depth 15).
+
+- **Trap** = a reduced (LMR) move fails high at reduced depth, then fails low at full depth
+  ("looks good shallow, loses deep"). 14–24% of re-searched LMR fail-highs are traps.
+  About 1% of nodes (depth ≥ 3) contain at least one. They are mostly quiet moves: only 7–8%
+  are captures, 14–17% checks. Rates barely depend on the root score or on the side to move.
+- **SE on recapture hash moves**: singular in only 54–59% of tests; *multi-cut* in 35–36%
+  (the whole node is pruned). The cheap test `staticEval < singularBeta − 150` covers 26–35%
+  of recapture tests and predicts singular 80% of the time (95% of those get extension ≥ 2).
+  The skippable excluded searches cost about 5 nodes each, ≤ 0.7% of all nodes.
