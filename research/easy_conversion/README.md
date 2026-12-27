@@ -275,3 +275,11 @@ type-free signals from one 20k-node search predict what a time-starved leader (1
 - Endgame type differences seen with equal budgets (bishops easier) do not hold up here:
   Q 0.467, R 0.468, B 0.492, N 0.465.
 - `ceiling.py` gives the W/D/L split and how much of the variance is predictable at all.
+
+## Milder handicap at several budgets (running)
+
+1k nodes is far too low and 15x far too harsh, so `exp_levels.py` / `analyse_levels.py` repeat the
+test with a fixed 3x handicap at leader budgets 5k, 20k and 80k, on the 354 positions with eval
+< +250. New type-free signal: *decision loss*, the expected score (and cp) that a cold 5k/20k-node
+search gives away at the leader's first 6 decisions along a strong line, judged by 200k-node
+searches. No results yet.
