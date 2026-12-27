@@ -20,3 +20,14 @@
    bm_changes                     per SD +0.003 [-0.011,+0.019]
    material                       per SD -0.028 [-0.042,-0.014]
    out-of-sample R2: eval 0.340 | +decision loss 0.335 | +generic 0.344 | +all 0.340
+
+== leader 80000 vs defender 240000: 354 positions x 2 games  W/D/L 50/50/0%  score 0.751  max R2 0.65
+   decision loss, WDL (20000)     per SD -0.012 [-0.034,+0.011]
+   decision loss, log cp (20000)  per SD -0.012 [-0.031,+0.006]
+   depth                          per SD +0.013 [-0.005,+0.032]
+   eval_err                       per SD -0.009 [-0.028,+0.009]
+   volatility                     per SD -0.004 [-0.026,+0.017]
+   drift                          per SD -0.006 [-0.027,+0.017]
+   bm_changes                     per SD +0.003 [-0.014,+0.019]
+   material                       per SD -0.030 [-0.048,-0.012]
+   out-of-sample R2: eval 0.378 | +decision loss 0.372 | +generic 0.376 | +all 0.370

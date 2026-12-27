@@ -282,7 +282,7 @@ type-free signals from one 20k-node search predict what a time-starved leader (1
 test with a fixed 3x handicap at leader budgets 5k, 20k and 80k, on the 354 positions with eval
 < +250. New type-free signal: *decision loss*, the expected score (and cp) that a cold 5k/20k-node
 search gives away at the leader's first 6 decisions along a strong line, judged by 200k-node
-searches. The 80k level is still running.
+searches.
 
 Results at 5k and 20k (`levels_results.txt`, `material_results.txt`):
 
@@ -293,3 +293,13 @@ Results at 5k and 20k (`levels_results.txt`, `material_results.txt`):
 - At 20k, queen endgames score 0.098 [0.050, 0.147] below rook endgames at equal eval; at 5k they do
   not differ. At 5k bishop (+0.075) and knight (+0.037) endgames score higher than rook; at 20k
   they do not. This revises the 1k-node finding that queen endgames are not harder.
+
+80k vs 240k (354 positions x 2 games, W/D/L 50/50/0%; `queen_gap_results.txt`):
+
+- Decision loss and the other search signals again add nothing out of sample (eval 0.378, with
+  decision loss 0.372, with the others 0.376). Decision loss is dropped.
+- Queen minus rook at equal eval: -0.005 at 5k, -0.098 at 20k, -0.034 [-0.094, +0.019] at 80k. The
+  change from 20k to 80k is +0.064 [-0.004, +0.133], so it is suggestive, not established, that
+  queen endgames are costly to convert rather than misjudged. The centipawn scale does not explain it.
+- The bishop-rook difference jumps around (+0.075, -0.002, +0.060), so single-level type effects of
+  this size should not be trusted without more positions (only 50 here have queens).
