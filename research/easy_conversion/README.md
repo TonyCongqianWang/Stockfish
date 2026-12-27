@@ -180,3 +180,39 @@ spent. It was run on the 28 positions with real choices (MultiPV 6, 1M and 3M no
 - As in phase 1, a single root choice is a weak test: between-candidate outcome variance is
   near the noise level. The trap signal should be tested as an every-move, in-search penalty
   (phase 3 style).
+
+## Follow-up: conditional MultiPV + stability-based root choice
+
+Idea: when clearly ahead, run MultiPV at the same node budget, accepting lower depth, and play
+the most *stable* move within 30 cp instead of the top one. Stability = the share of completed
+depths in which the move was ranked #1, with low score volatility as tie-break; this is the same
+kind of signal time management uses. Positions: `positions_levels.json` (352 positions, 90 per
+side-to-move eval bucket 0–100 / 100–250 / 250–500 / 500–1000 cp; `gen_positions_levels.py`).
+
+**Cost** (`exp_stability_cost.py`, `stability_cost_results.txt`): each chosen move is scored by
+a 1M-node search of the resulting position. In Stockfish's own WDL expected score, MultiPV is
+essentially free from +250 cp up (extra loss ≤ 0.006), because the model already says
+≈ 100% there. In cp it is not free: at +500..+1000 and 10k nodes, MultiPV-2/3 loses 46–56 cp
+per move against 18 for single PV, and ≥ 100 cp errors rise from 6% to 11–15%. The stability
+pick is no consistently better than the top-line pick in this offline measure.
+
+**Benefit** (`exp_stability_play.py`, `stability_play_results.txt`): every-move playouts from
+262 positions (start eval ≥ +100), 4 games × 4 policies, paired. The converting side has
+2k–5k nodes per move, the defender 6k–12k. MultiPV is switched on only when our previous eval
+was ≥ +250 (that happened on ~60% of our moves).
+
+| start eval | base | cMPV-2 top | cMPV-2 stable | cMPV-3 stable | stable vs top (MPV-2) |
+|---|---|---|---|---|---|
+| all ≥ 100 | 0.760 | −0.051 | −0.040 | −0.071 | +0.011 [−0.005, +0.026] |
+| 100–250 | 0.529 | −0.017 | −0.014 | −0.028 | +0.003 |
+| 250–500 | 0.844 | **−0.129** | −0.092 | −0.143 | **+0.037 [+0.004, +0.071]** |
+| 500–1000 | 0.921 | −0.003 | −0.011 | −0.038 | −0.008 |
+
+- **The stability preference itself helps a little:** at +250..+500 it recovers about 30% of
+  what MultiPV costs (+3.7 points, CI just excluding zero); elsewhere it is neutral.
+- **The lower depth is not affordable where it matters:** +250..+500 is exactly where
+  Stockfish's WDL says "already won" but a time-starved converter only scores 0.84, and
+  MultiPV-2 costs 13 points there. Only at ≥ +500 is MultiPV free, and there nothing is left
+  to gain (0.92).
+- To pay off, the stability information must come without MultiPV, e.g. from the single-PV
+  iteration history plus one cheap verification of the previously stable best move.
