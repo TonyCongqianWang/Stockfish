@@ -40,6 +40,17 @@ constexpr auto MaterialIds = [] {
 
 static_assert(MaterialIds.count == MaterialStates);
 
+// Position::set validates up to 15 non-king pieces and eight pawns per side.
+// Expand the relative-pawn classes once so the hot path can index by piece counts.
+constexpr auto ByCount = [] {
+    std::array<std::array<std::array<std::uint8_t, 8>, 9>, 16> table{};
+    for (int t = 0; t < 16; ++t)
+        for (int p = 0; p <= std::min(t, 8); ++p)
+            for (int h = 0; h < 6; ++h)
+                table[t][p][h] = MaterialIds.ids[t][relative_pawns(t, p)][h];
+    return table;
+}();
+
 struct Side {
     int material;
     int wings;
@@ -47,26 +58,19 @@ struct Side {
 
 inline Side
 side(int pieces, int pawnCount, int rooks, int queens, std::uint64_t bishops, std::uint64_t pawns) {
-    const int               total   = std::clamp(pieces - 1, 0, 15);
-    const int               p       = std::clamp(pawnCount, 0, std::min(8, total));
-    constexpr std::uint64_t Dark    = 0x55AA55AA55AA55AAULL;
-    constexpr std::uint64_t Left    = 0x0F0F0F0F0F0F0F0FULL;
-    const bool              pair    = (bishops & Dark) && (bishops & ~Dark);
-    const bool              support = total - p - rooks - queens + pair > rooks + 2 * queens;
-    const int               heavy   = 2 * (queens ? 0 : rooks ? 1 : 2) + support;
-    return {MaterialIds.ids[total][relative_pawns(total, p)][heavy],
-            bool(pawns & Left) + 2 * bool(pawns & ~Left)};
+    constexpr std::uint64_t Dark = 0x55AA55AA55AA55AAULL;
+    constexpr std::uint64_t Left = 0x0F0F0F0F0F0F0F0FULL;
+    const int  total   = pieces - 1;
+    const bool pair    = bool(bishops & Dark) & bool(bishops & ~Dark);
+    const bool support = total - pawnCount + pair > 2 * rooks + 3 * queens;
+    const int  heavy   = 2 * (!queens + !(queens | rooks)) + support;
+    return {ByCount[total][pawnCount][heavy], bool(pawns & Left) + 2 * bool(pawns & ~Left)};
 }
 
 inline int context(Side own, Side enemy) {
-    const int us = own.wings, them = enemy.wings;
-    const int wing = us == 3 || them == 3     ? (us == them ? 0
-                                                 : us == 3  ? 1
-                                                            : 2)
-                   : us && them && us != them ? 3
-                                              : 4;
-
-    return (own.material * MaterialStates + enemy.material) * WingStates + wing;
+    // Wing masks are none, left, right, both, in that order.
+    constexpr int wing[4][4] = {{4, 4, 4, 2}, {4, 4, 3, 2}, {4, 3, 4, 2}, {1, 1, 1, 0}};
+    return (own.material * MaterialStates + enemy.material) * WingStates + wing[own.wings][enemy.wings];
 }
 
 }  // namespace Moe11
