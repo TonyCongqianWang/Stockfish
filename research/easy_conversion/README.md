@@ -261,3 +261,17 @@ At 15k nodes (`endgame_15k_results.txt`, 1 game each) queen endgames score 0.743
 N +0.150, R +0.165; Q minus R -0.084 [-0.163, -0.002]. So queen endgames look, if anything, more
 drawish at a given eval, but *less* helped by extra nodes; rook endgames are the budget-hungry ones.
 Both sides change budget together here, so this is not yet "leader short of time vs full defender".
+
+## Generic signals instead of endgame types
+
+Hardcoding endgame types is not wanted, so `exp_generic.py` / `analyse_generic.py` ask whether
+type-free signals from one 20k-node search predict what a time-starved leader (1k nodes vs a
+15k-node defender, 494 positions x 3 games) scores at equal eval. Output: `generic_results.txt`.
+
+- None of depth reached, eval error, volatility, drift or best-move changes shows an effect; all
+  are within about +-0.02 per SD. Less material is marginally better for the leader
+  (-0.012 per SD of material [-0.024, -0.001]), one borderline hit out of six signals.
+- Out of sample, neither generic signals nor endgame type improve on eval alone (R2 0.06-0.07).
+- Endgame type differences seen with equal budgets (bishops easier) do not hold up here:
+  Q 0.467, R 0.468, B 0.492, N 0.465.
+- `ceiling.py` gives the W/D/L split and how much of the variance is predictable at all.

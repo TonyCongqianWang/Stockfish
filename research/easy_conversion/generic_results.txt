@@ -1,0 +1,19 @@
+494 positions, 416 skeletons
+leader score by type, 1k vs 15k: {'Q': 0.467, 'R': 0.468, 'B': 0.492, 'N': 0.465}  all 0.473; both 15k 0.794
+
+Effect of +1 SD at equal eval, one signal at a time [95% CI, clustered]
+signal        score at 1k vs 15k            loss from time shortage (15k/15k minus 1k/15k)
+depth         -0.009 [-0.018,+0.000]       +0.006 [-0.016,+0.027]     
+eval_err      +0.001 [-0.009,+0.012]       +0.008 [-0.013,+0.028]     
+volatility    -0.003 [-0.015,+0.008]       +0.001 [-0.027,+0.028]     
+drift         -0.001 [-0.011,+0.010]       +0.010 [-0.014,+0.030]     
+bm_changes    +0.002 [-0.008,+0.012]       +0.004 [-0.018,+0.028]     
+material      -0.012 [-0.024,-0.001]       -0.010 [-0.034,+0.011]     
+
+Out-of-sample R2 for score at 1k vs 15k (10-fold by skeleton, 20 repeats)
+  eval only                0.070
+  eval + generic signals   0.063
+  eval + endgame type      0.064
+  eval + both              0.072
+endgame_1k.json            W/D/L % 33/66/1  positions with all games equal 43%  share of variance that is real position difference (max R2): 0.37
+endgame_1k_vs_15k.json     W/D/L % 3/88/9  positions with all games equal 73%  share of variance that is real position difference (max R2): 0.44
