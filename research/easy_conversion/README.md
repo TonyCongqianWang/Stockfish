@@ -231,7 +231,21 @@ position, starting from evals 0..+250 cp. Variants: stability preference from si
 the binary through `SF_ENGINE`). `exp_round2.py` is the handicapped version of this test; it was
 stopped before finishing and has no results.
 
-**Status: first match (10k nodes) still running, no results yet.**
+**Results at 10k nodes** (`match_10k_results.txt`, 1440 games each, by role in `followup_results.txt`):
+
+| variant | Elo vs base [95% CI] |
+|---|---|
+| TrapPenalty 8 | +4.3 [-3.4, +12.1] |
+| ConvertSimplify 1 | +1.0 [-8.2, +10.6] |
+| stab_trust | -3.9 [-9.7, +2.2] |
+| TrapPenalty 20 | -4.6 [-13.3, +3.9] |
+| RiskAversion 100 | -8.7 [-16.7, -0.5] |
+| RiskAversion 200 | -12.3 [-20.5, -4.1] |
+| stab_verify | -15.0 [-23.2, -6.8] |
+
+No variant is a demonstrated gain. The base-vs-base control is exactly 0 by construction: both games
+of a pair use the same seed, so they are the same game with roles swapped. It shows the harness
+is symmetric but says nothing about noise. 180 distinct start positions only.
 
 ## Endgame type at equal eval
 
@@ -242,4 +256,8 @@ worse than rook endgames of the same eval (+0.032 [-0.011, +0.076]); bishop endg
 better (+0.085 [+0.047, +0.124]). Only 70 queen positions, all from random placements.
 `endgame_swap.py` swaps the piece type on identical skeletons: queen evals are not lower than rook
 evals. (The generator finds fewer queen positions, but that comes from its no-captures/no-checks filter.)
-The 15k-node run, needed to separate "hard at low budget" from "drawish anyway", is pending.
+At 15k nodes (`endgame_15k_results.txt`, 1 game each) queen endgames score 0.743 vs 0.795 for rook
+(same-eval difference -0.051 [-0.124, +0.015]). Gain from 1k to 15k nodes: Q +0.081, B +0.103,
+N +0.150, R +0.165; Q minus R -0.084 [-0.163, -0.002]. So queen endgames look, if anything, more
+drawish at a given eval, but *less* helped by extra nodes; rook endgames are the budget-hungry ones.
+Both sides change budget together here, so this is not yet "leader short of time vs full defender".

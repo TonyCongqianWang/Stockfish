@@ -1,0 +1,15 @@
+Match by role: patched minus base in the same role, per position
+  stab_trust           leading -0.011 [-0.029,+0.007]   defending +0.000 [-0.004,+0.004]
+  stab_verify          leading -0.026 [-0.049,-0.006]   defending -0.017 [-0.040,+0.006]
+  trap8                leading +0.017 [-0.003,+0.038]   defending -0.005 [-0.028,+0.019]
+  trap20               leading -0.005 [-0.029,+0.019]   defending -0.008 [-0.031,+0.015]
+  RiskAversion=100     leading +0.001 [-0.022,+0.025]   defending -0.026 [-0.049,-0.003]
+  ConvertSimplify=1    leading -0.007 [-0.032,+0.018]   defending +0.010 [-0.017,+0.036]
+  RiskAversion=200     leading -0.017 [-0.041,+0.006]   defending -0.018 [-0.039,+0.003]
+Endgames: score gain from 1k to 15k nodes
+  Q +0.081 [+0.017,+0.145]
+  R +0.165 [+0.119,+0.211]
+  B +0.103 [+0.056,+0.150]
+  N +0.150 [+0.105,+0.195]
+  Q minus R: -0.084 [-0.163,-0.002]
+base control: pairs summing to exactly 1: 1.0
