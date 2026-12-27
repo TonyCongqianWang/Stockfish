@@ -232,3 +232,14 @@ the binary through `SF_ENGINE`). `exp_round2.py` is the handicapped version of t
 stopped before finishing and has no results.
 
 **Status: first match (10k nodes) still running, no results yet.**
+
+## Endgame type at equal eval
+
+`exp_endgame.py` / `analyse_endgame.py`: random king+pawn skeletons, one piece each (Q/R/B/N),
+leader a pawn up, eval +50..+400 (300k nodes), played out with equal budgets.
+At 1k nodes (`endgame_1k_results.txt`, 494 positions x 3 games), queen endgames do **not** convert
+worse than rook endgames of the same eval (+0.032 [-0.011, +0.076]); bishop endgames convert
+better (+0.085 [+0.047, +0.124]). Only 70 queen positions, all from random placements.
+`endgame_swap.py` swaps the piece type on identical skeletons: queen evals are not lower than rook
+evals. (The generator finds fewer queen positions, but that comes from its no-captures/no-checks filter.)
+The 15k-node run, needed to separate "hard at low budget" from "drawish anyway", is pending.
