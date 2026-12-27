@@ -1,0 +1,29 @@
+28 positions, 91 candidates (0 dropped for low effort)
+mean per 1000 nodes: traps(us) 1.21  traps(them) 1.31;  trap rate us 0.175 them 0.191
+
+1) Stability, within-position (1M vs 3M nodes) and share of variance that is within-position
+   dens_us    r(1M,3M) =  0.71   within-position share of variance = 0.31
+   dens_them  r(1M,3M) =  0.71   within-position share of variance = 0.20
+   rate_us    r(1M,3M) =  0.61   within-position share of variance = 0.35
+   rate_them  r(1M,3M) =  0.54   within-position share of variance = 0.16
+   net_dens   r(1M,3M) =  0.70   within-position share of variance = 0.35
+
+2) Within-position partial correlation (controlling eval) with conversion, 95% bootstrap CI
+   feature               P_pressure                P_mild                 P_sym                  P_ms              P_strong
+   dens_us      -0.11 [-0.32, 0.11]   -0.09 [-0.35, 0.16]   -0.07 [-0.32, 0.17]   -0.11 [-0.37, 0.14]    0.19 [ 0.02, 0.36]
+   dens_them    -0.04 [-0.28, 0.17]    0.21 [-0.07, 0.40]   -0.06 [-0.34, 0.14]    0.13 [-0.15, 0.33]    0.14 [-0.04, 0.29]
+   rate_us      -0.20 [-0.50, 0.13]   -0.05 [-0.30, 0.18]   -0.06 [-0.29, 0.21]   -0.07 [-0.37, 0.20]   -0.15 [-0.34, 0.04]
+   rate_them     0.14 [-0.18, 0.43]    0.19 [-0.05, 0.41]    0.05 [-0.17, 0.29]    0.18 [-0.05, 0.39]    0.22 [ 0.02, 0.40]
+   net_dens     -0.07 [-0.29, 0.15]   -0.30 [-0.50,-0.10]   -0.01 [-0.18, 0.19]   -0.24 [-0.41,-0.03]    0.04 [-0.10, 0.24]
+
+3) Within-position correlation with earlier sharpness metrics
+                  eval     soft  breadth      gap volatili opp_forc material   effort
+   dens_us        0.17     0.17     0.06     0.07     0.09     0.11    -0.03    -0.19
+   dens_them      0.12     0.24    -0.12     0.24     0.03     0.10    -0.23    -0.14
+   net_dens       0.05    -0.07     0.18    -0.17     0.06     0.00     0.21    -0.04
+
+4) Policy: pick candidate with fewest traps for us (dens_us), vs top eval
+   P_pressure dP = -0.004 [-0.028,+0.019]
+   P_mild     dP = -0.021 [-0.060,+0.016]
+   P_sym      dP = +0.019 [-0.027,+0.068]
+   P_strong   dP = -0.071 [-0.121,-0.022]

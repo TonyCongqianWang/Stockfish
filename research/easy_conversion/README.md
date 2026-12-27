@@ -160,3 +160,23 @@ in the committed tree. Raw `dbg_print` output:
   (the whole node is pruned). The cheap test `staticEval < singularBeta − 150` covers 26–35%
   of recapture tests and predicts singular 80% of the time (95% of those get extension ≥ 2).
   The skippable excluded searches cost about 5 nodes each, ≤ 0.7% of all nodes.
+
+### Per-root-move trap counts
+
+`instrument_rootmove_traps.patch` (apply to `src/`, build, pass the binary to `trap_rootmoves.py`)
+makes each search print, for every root move, the traps found in its subtree, split into root-side
+nodes ("us") and opponent nodes ("them"), plus the number of re-searched LMR moves and the nodes
+spent. It was run on the 28 positions with real choices (MultiPV 6, 1M and 3M nodes).
+`analyse_traps.py` gives the output in `trap_rootmoves_results.txt`.
+
+- **Stable and discriminating:** trap density per 1000 nodes correlates r ≈ 0.7 between the 1M
+  and 3M runs (within-position). 20–35% of its variance is *between moves of the same position*.
+- **New information:** within-position |r| ≤ 0.24 with every earlier sharpness metric.
+- **Not shown to predict conversion:** of 25 feature × setting cells, only "net traps"
+  (us − them) in the mild setting excludes zero (r = −0.30, and −0.24 with mild + symmetric
+  pooled), in the expected direction. About 1–2 such hits are expected by chance.
+  Picking the move with the fewest traps for us gains nothing under pressure and costs 7 points
+  at full strength.
+- As in phase 1, a single root choice is a weak test: between-candidate outcome variance is
+  near the noise level. The trap signal should be tested as an every-move, in-search penalty
+  (phase 3 style).
