@@ -36,6 +36,17 @@ namespace Stockfish::Eval::NNUE {
 
 using namespace SIMD;
 
+void Features::PieceCounts::list_active_rows(Color perspective, const Position& pos,
+                                             const ThreatWeightType* weights, RowLists& lists) {
+    for (PieceType pt = PAWN; pt <= QUEEN; ++pt)
+        for (Color c : {perspective, ~perspective})
+        {
+            const int count = std::min(2, popcount(pos.pieces(c, pt)));
+            const auto idx  = index(perspective, make_piece(c, pt), count);
+            lists.push(RowLists::fetched_row(weights, idx), true);
+        }
+}
+
 namespace {
 
 template<bool Forward>
@@ -548,6 +559,7 @@ void update_accumulator_incremental(Color                     perspective,
                                         !Forward);
     PairFeatureSet::list_changed_rows(perspective, ksq, dirties.dirtyPawnPairs, thrWeights, lists,
                                       !Forward);
+    CountFeatureSet::list_changed_rows(perspective, dirties.dirtyCounts, thrWeights, lists, !Forward);
 
     update_accumulator(computed.accumulation[perspective].data(),
                        target_state.accumulation[perspective].data(), lists);
@@ -579,6 +591,8 @@ void update_accumulator_incremental_both(const FeatureTransformer& featureTransf
                                              thrWeights, white, black);
     PairFeatureSet::list_changed_rows_both(white_ksq, black_ksq, target_state.dirtyPawnPairs,
                                            thrWeights, white, black);
+    CountFeatureSet::list_changed_rows(WHITE, target_state.dirtyCounts, thrWeights, white, false);
+    CountFeatureSet::list_changed_rows(BLACK, target_state.dirtyCounts, thrWeights, black, false);
 
     update_accumulator(computed.accumulation[WHITE].data(), target_state.accumulation[WHITE].data(),
                        white);
@@ -785,6 +799,7 @@ void update_accumulator_refresh_cache(Color                     perspective,
     RowLists lists;
     ThreatFeatureSet::list_active_rows(perspective, pos, thrWeights, lists);
     PairFeatureSet::list_active_rows(perspective, pos, thrWeights, lists);
+    CountFeatureSet::list_active_rows(perspective, pos, thrWeights, lists);
     update_accumulator(entry.accumulation.data(), accumulator.accumulation[perspective].data(),
                        lists);
 
@@ -858,6 +873,7 @@ bool AccumulatorStack::try_hybrid_update(Color                     perspective,
                                         false);
     PairFeatureSet::list_changed_rows(perspective, ksq, target.dirtyPawnPairs, thrWeights, lists,
                                       false);
+    CountFeatureSet::list_changed_rows(perspective, target.dirtyCounts, thrWeights, lists, false);
     update_accumulator(accumulators[idx - 1].accumulation[perspective].data(), toAcc.data(), lists);
 
     // But it has a whole bunch of psq weights for the wrong king bucket or block, which we need to

@@ -144,6 +144,7 @@ struct RowLists {
     // Position::set() allows, a refresh has at most 232 of the latter:
     // 80 + 8 * (16 - P) + 2 * P + P * (P - 1) / 2, for P <= 16 pawns.
     // An update has at most 96 threats and 120 pairs.
+    // The remaining capacity covers 10 count rows on refresh or up to 3 on update.
     static constexpr int   MaxRows = 32 + 256;
     static constexpr usize RowSize = 1024;
 

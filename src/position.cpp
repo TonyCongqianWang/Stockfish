@@ -1109,6 +1109,16 @@ void Position::do_move(Move m, bool givesCheck, Dirties& dirties, const SharedHi
         }
     }
 
+    auto& counts = dirties.dirtyCounts;
+    counts.size  = 0;
+    if (captured)
+        counts.record(captured, pieceCount[captured], false);
+    if (m.type_of() == PROMOTION)
+    {
+        counts.record(pc, pieceCount[pc], false);
+        counts.record(dp.add_pc, pieceCount[dp.add_pc] - 1, true);
+    }
+
     // Set capture piece
     st->capturedPiece = captured;
 

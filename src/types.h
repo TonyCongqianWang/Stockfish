@@ -351,10 +351,28 @@ struct DirtyPawnPairs {
     Bitboard after[COLOR_NB];
 };
 
+// A capture-promotion can change three inventories. Only record crossings
+// between the 0, 1 and 2+ buckets, with the smaller of the two counts.
+struct DirtyCounts {
+    struct Change {
+        Piece pc;
+        u8    lower;
+        bool  increase;
+    };
+    Change changes[3];
+    int    size;
+
+    void record(Piece pc, int lower, bool increase) {
+        if (lower < 2)
+            changes[size++] = {pc, u8(lower), increase};
+    }
+};
+
 struct Dirties {
     DirtyPiece     dirtyPiece;
     DirtyThreats   dirtyThreats;
     DirtyPawnPairs dirtyPawnPairs;
+    DirtyCounts    dirtyCounts;
 };
 
     #define ENABLE_INCR_OPERATORS_ON(T) \
