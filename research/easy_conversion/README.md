@@ -456,3 +456,13 @@ Round 2 results so far (40k nodes):
 |---|---|---|
 | `OpPlain=200`, extension on openings 2000-3499 | 3000 | +0.6 [-5.5, +6.7] |
 | `OpDepth=6+OpEval=-3000+OpMaxEval=0` two passes where eval < beta | 4000 | -2.7 [-7.9, +2.5] |
+| `OpPlain=200`, extension on openings 3500-4999 | 3000 | -0.9 [-6.9, +5.1] |
+| **`OpPlain=200`, all three runs pooled** | **10000** | **-0.2 [-3.5, +3.1]** |
+| `OpPlain=200+OpEval=0` | 4000 | -3.6 [-9.0, +1.7] |
+| `OpDepth=6+OpEval=-3000+OpNoTT=1+OpMargin=500` two passes without hash move | 4000 | -7.4 [-12.7, -2.1] |
+| `OpDepth=6+OpEval=-3000+OpNoTT=1+OpRed=2` same, first pass 2 plies shallower | 4000 | -3.9 [-9.2, +1.4] |
+| `OpDepth=6+OpShift=100+OpAccept=1` shifted window, full depth | 4000 | -13.6 [-18.9, -8.4] |
+
+Round 3 (`twopass3.patch`): no extra searches. `RfCut` shrinks the reverse futility margin by that percentage where beta >= `RfAbs`
+(200), so whole subtrees are cut sooner when winning; `OpLmr` reduces the far-behind side's quiet replies more instead of pruning them.
+Rule: a variant that screens above -1 Elo is extended to 10000 games on openings not used before.

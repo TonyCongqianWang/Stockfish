@@ -1,0 +1,255 @@
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -112,6 +112,19 @@
+           return std::nullopt;
+       }));
+ 
++    options.add("OpDepth", Option(0, 0, 60, [](const Option& o) { Eval::OpDepth = int(o); return std::nullopt; }));
++    options.add("OpEval", Option(150, -3000, 3000, [](const Option& o) { Eval::OpEval = int(o); return std::nullopt; }));
++    options.add("OpAbs", Option(-3000, -3000, 3000, [](const Option& o) { Eval::OpAbs = int(o); return std::nullopt; }));
++    options.add("OpMargin", Option(200, 0, 3000, [](const Option& o) { Eval::OpMargin = int(o); return std::nullopt; }));
++    options.add("OpShift", Option(0, 0, 1000, [](const Option& o) { Eval::OpShift = int(o); return std::nullopt; }));
++    options.add("OpRed", Option(0, 0, 20, [](const Option& o) { Eval::OpRed = int(o); return std::nullopt; }));
++    options.add("OpAccept", Option(0, 0, 1, [](const Option& o) { Eval::OpAccept = int(o); return std::nullopt; }));
++    options.add("OpMaxEval", Option(30000, -3000, 30000, [](const Option& o) { Eval::OpMaxEval = int(o); return std::nullopt; }));
++    options.add("RfCut", Option(0, -100, 100, [](const Option& o) { Eval::RfCut = int(o); return std::nullopt; }));
++    options.add("RfAbs", Option(200, -3000, 3000, [](const Option& o) { Eval::RfAbs = int(o); return std::nullopt; }));
++    options.add("OpLmr", Option(0, -3000, 3000, [](const Option& o) { Eval::OpLmr = int(o); return std::nullopt; }));
++    options.add("OpNoTT", Option(0, 0, 1, [](const Option& o) { Eval::OpNoTT = int(o); return std::nullopt; }));
++    options.add("OpPlain", Option(0, -1000, 3000, [](const Option& o) { Eval::OpPlain = int(o); return std::nullopt; }));
+     options.add(  //
+       "TrapPenalty", Option(0, 0, 200, [](const Option& o) {
+           Eval::TrapPenalty = int(o);
+--- a/src/evaluate.cpp
++++ b/src/evaluate.cpp
+@@ -38,6 +38,19 @@
+ // Applies material and rule50 scaling to the raw NNUE eval
+ int Eval::ConvertSimplify = 0;
+ int Eval::TrapPenalty     = 0;
++int Eval::OpDepth = 0;
++int Eval::OpEval = 150;
++int Eval::OpAbs = -3000;
++int Eval::OpMargin = 200;
++int Eval::OpShift = 0;
++int Eval::OpRed = 0;
++int Eval::OpAccept = 0;
++int Eval::OpPlain = 0;
++int Eval::OpMaxEval = 30000;
++int Eval::OpNoTT = 0;
++int Eval::RfCut = 0;
++int Eval::RfAbs = 200;
++int Eval::OpLmr = 0;
+ 
+ static Value scale_evaluation(Value nnue, const Position& pos) {
+     int v = nnue;
+--- a/src/evaluate.h
++++ b/src/evaluate.h
+@@ -55,6 +55,20 @@
+ // node, i.e. a reduced move that fails high at reduced depth but fails low at full depth.
+ // 0 disables it.
+ extern int TrapPenalty;
++// Two-pass search at high-eval cut nodes, see research/easy_conversion/README.md
++extern int OpDepth;
++extern int OpEval;
++extern int OpAbs;
++extern int OpMargin;
++extern int OpShift;
++extern int OpRed;
++extern int OpAccept;
++extern int OpPlain;
++extern int OpMaxEval;
++extern int OpNoTT;
++extern int RfCut;
++extern int RfAbs;
++extern int OpLmr;
+ 
+ }  // namespace Eval
+ 
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -762,6 +762,17 @@
+     }
+ }
+ 
++// Statistics of the optimistic probe, printed at exit if OP_STATS is set (single thread only)
++struct OpStats {
++    u64 probes = 0, refuted = 0, probeNodes = 0, verified = 0, wrong = 0;
++    ~OpStats() {
++        if (std::getenv("OP_STATS"))
++            std::cerr << "probes " << probes << " refuted " << refuted << " probe nodes " << probeNodes
++                      << " verified " << verified << " wrong " << wrong
++                      << std::endl;
++    }
++} opStats;
++
+ void Search::Worker::do_move(
+   Position& pos, const Move move, const bool givesCheck, const bool capture, Stack& ss) {
+     // prefetch_key() does not model castling, en passant or promotion exactly.
+@@ -866,6 +877,7 @@
+     Depth extension, newDepth;
+     Value bestValue, value, eval, maxValue, probCutBeta;
+     bool  improving, opponentWorsening;
++    bool  opVerify = false;
+ 
+     SearchedList capturesSearched;
+     SearchedList quietsSearched;
+@@ -1116,10 +1128,21 @@
+                              - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
+                              + std::abs(correctionValue) / 187260;
+ 
++        // Cut the whole subtree sooner when the side to move is winning
++        if (Eval::RfCut && beta >= Eval::RfAbs)
++            futilityMargin -= futilityMargin * Eval::RfCut / 100;
++
+         if (eval - futilityMargin >= beta)
+             return (702 * beta + 322 * eval) / 1024;
+     }
+ 
++    // The optimistic probe re-enters its own node: null move and ProbCut were already tried there
++    if (opPly == ss->ply)
++    {
++        improving |= ss->staticEval >= beta;
++        goto moves_loop;
++    }
++
+     // Step 10. Null move search with verification search
+     if (cutNode
+         && ss->staticEval + 50 * ss->priorNMPFailHigh >= beta - 14 * depth - 46 * improving + 368
+@@ -1214,7 +1237,8 @@
+             {
+                 // Save ProbCut data into transposition table
+                 ttWriter.write(posKey, value_to_tt(value, ss->ply), ss->ttPv, BOUND_LOWER,
+-                               probCutDepth + 1, move, unadjustedStaticEval, tt.generation());
++                               opPly >= 0 && !((ss->ply - opPly) & 1) ? std::max(probCutDepth - 3, 0) : probCutDepth + 1,
++                               move, unadjustedStaticEval, tt.generation());
+ 
+                 if (!is_decisive(value))
+                     return value - (probCutBeta - beta);
+@@ -1222,6 +1246,42 @@
+         }
+     }
+ 
++    // Optimistic probe. The opponent only gets obvious replies (quiet moves face a much
++    // stricter futility margin). This only weakens the opponent, so a refutation found here is
++    // real, while a fail high must be verified (OpAccept 0) or be won by a margin (OpShift).
++    if (Eval::OpDepth && opPly < 0 && cutNode && !excludedMove && !ss->ttPv && !seekMate
++        && depth >= Eval::OpDepth && eval >= beta + Eval::OpEval && eval >= Eval::OpAbs
++        && eval < beta + Eval::OpMaxEval && (!Eval::OpNoTT || !ttData.move)
++        && !is_decisive(beta) && !is_decisive(eval) && nmpMinPly == 0)
++    {
++        const Value opBeta = beta + Eval::OpShift;
++        const u64   before = nodes;
++
++        opPly = ss->ply;
++        value = search<NonPV>(pos, ss, opBeta - 1, opBeta, std::max(1, depth - Eval::OpRed), true);
++        opPly = -1;
++
++        if (threads.stop.load(std::memory_order_relaxed))
++            return VALUE_ZERO;
++
++        opStats.probes++;
++        opStats.refuted += value < opBeta;
++        opStats.probeNodes += u64(nodes) - before;
++
++        if (value >= opBeta && Eval::OpAccept && !is_decisive(value))
++            return value - Eval::OpShift;
++        if (value < opBeta && Eval::OpShift == 0 && Eval::OpRed == 0)
++            return value;
++
++        opVerify = value >= opBeta;
++
++        // Verify with the move that survived the probe first
++        auto [hit2, data2, writer2] = tt.probe(posKey);
++        if (hit2 && data2.move && pos.legal(data2.move))
++            ttData.move = data2.move;
++        ss->moveCount = 0;
++    }
++
+ moves_loop:  // When in check, search starts here
+ 
+     // Step 13. A small ProbCut idea
+@@ -1339,6 +1399,13 @@
+                 Value futilityValue =
+                   ss->staticEval + 112 * lmrDepth + 86 * (ss->staticEval > alpha) + 152;
+ 
++                // Opponent of the probing side
++                if (opPly >= 0 && ((ss->ply - opPly) & 1))
++                    futilityValue -= Eval::OpMargin;
++                else if (Eval::OpPlain && allNode && !ss->ttPv && ss->staticEval <= alpha - Eval::OpEval
++                         && ss->staticEval <= -Eval::OpAbs)
++                    futilityValue -= Eval::OpPlain;
++
+                 // Futility pruning: parent node
+                 // (*Scaler): Generally, more frequent futility pruning scales well
+                 if (!ss->inCheck && lmrDepth < 12 && futilityValue <= alpha)
+@@ -1482,6 +1549,11 @@
+             if (!capture && alpha != -VALUE_INFINITE && !is_decisive(alpha))
+                 r += 3 * std::clamp(alpha - eval, -64, 96);
+ 
++            // Reduce the replies of a side that is far below alpha more
++            if (Eval::OpLmr && allNode && !ss->ttPv && !ss->inCheck && !capture && !givesCheck
++                && ss->staticEval <= alpha - Eval::OpEval && ss->staticEval <= -Eval::OpAbs)
++                r += Eval::OpLmr;
++
+             // Scale up reductions for expected ALL nodes
+             if (allNode)
+                 r += r * 268 / (256 * depth + 286);
+@@ -1638,6 +1710,9 @@
+             (capture ? capturesSearched : quietsSearched).push_back(move);
+     }
+ 
++    if (opVerify)
++        opStats.verified++, opStats.wrong += bestValue < beta;
++
+     // Step 23. Check for mate and stalemate, otherwise update best move and history stats
+ 
+     assert(moveCount || !ss->inCheck || excludedMove || !MoveList<ALL>(pos).size());
+@@ -1709,6 +1784,9 @@
+     if (bestValue <= alpha)
+         ss->ttPv = ss->ttPv || (ss - 1)->ttPv;
+ 
++    // Results of the probe that favour the probing side are only optimistic
++    const bool opUnsound = opPly >= 0 && (((ss->ply - opPly) & 1) ? bestValue < beta : bestValue >= beta);
++
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
+     if (!excludedMove && !(rootNode && pvIdx))
+@@ -1716,12 +1794,14 @@
+                        bestValue >= beta    ? BOUND_LOWER
+                        : PvNode && bestMove ? BOUND_EXACT
+                                             : BOUND_UPPER,
+-                       moveCount != 0 ? depth : std::min(MAX_PLY - 1, depth + 6), bestMove,
++                       moveCount != 0 ? (opUnsound ? std::max(depth - 4, 0) : depth)
++                                      : std::min(MAX_PLY - 1, depth + 6),
++                       bestMove,
+                        unadjustedStaticEval, tt.generation());
+ 
+     // Adjust correction history if the best move is not a capture and
+     // the error direction matches whether we are above/below bounds.
+-    if (!ss->inCheck && !(bestMove && pos.capture(bestMove))
++    if (!opUnsound && !ss->inCheck && !(bestMove && pos.capture(bestMove))
+         && (bestValue > ss->staticEval) == bool(bestMove))
+     {
+         auto bonus =
+--- a/src/search.h
++++ b/src/search.h
+@@ -383,6 +383,7 @@
+     usize              pvIdx, pvLast;
+     RelaxedAtomic<u64> nodes, tbHits, bestMoveChanges;
+     int                selDepth, nmpMinPly;
++    int                opPly = -1;  // ply of the running optimistic probe, -1 if none
+ 
+     Position  rootPos;
+     RootMoves rootMoves;
+--- a/src/thread.cpp
++++ b/src/thread.cpp
+@@ -315,7 +315,8 @@
+         th->run_custom_job([&]() {
+             th->worker->limits = limits;
+             th->worker->nodes = th->worker->tbHits = th->worker->bestMoveChanges = 0;
+-            th->worker->nmpMinPly                                                = 0;
++            th->worker->nmpMinPly = 0;
++            th->worker->opPly = -1;
+             th->worker->rootDepth                                                = 0;
+             th->worker->rootMoves                                                = rootMoves;
+             th->worker->rootPos.set(pos.fen(), pos.is_chess960());
