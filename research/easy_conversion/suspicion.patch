@@ -1,0 +1,99 @@
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -112,6 +112,8 @@
+           return std::nullopt;
+       }));
+ 
++    options.add("TsP", Option(0, 0, 999, [](const Option& o) { Eval::TsP = int(o); return std::nullopt; }));
++    options.add("TsRed", Option(3, 1, 12, [](const Option& o) { Eval::TsRed = int(o); return std::nullopt; }));
+     options.add(  //
+       "TrapPenalty", Option(0, 0, 200, [](const Option& o) {
+           Eval::TrapPenalty = int(o);
+--- a/src/evaluate.cpp
++++ b/src/evaluate.cpp
+@@ -38,6 +38,8 @@
+ // Applies material and rule50 scaling to the raw NNUE eval
+ int Eval::ConvertSimplify = 0;
+ int Eval::TrapPenalty     = 0;
++int Eval::TsP = 0;
++int Eval::TsRed = 3;
+ 
+ static Value scale_evaluation(Value nnue, const Position& pos) {
+     int v = nnue;
+--- a/src/evaluate.h
++++ b/src/evaluate.h
+@@ -55,6 +55,8 @@
+ // node, i.e. a reduced move that fails high at reduced depth but fails low at full depth.
+ // 0 disables it.
+ extern int TrapPenalty;
++extern int TsP;
++extern int TsRed;
+ 
+ }  // namespace Eval
+ 
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -19,6 +19,8 @@
+ #include "search.h"
+ 
+ #include <algorithm>
++#include <cmath>
++#include <cstdlib>
+ #include <array>
+ #include <atomic>
+ #include <cassert>
+@@ -762,6 +764,11 @@
+     }
+ }
+ 
++struct TsStats {
++    u64 n = 0, stale = 0, nodes = 0;
++    ~TsStats() { if (std::getenv("OP_STATS")) std::cerr << "ts checks " << n << " stale " << stale << " nodes " << nodes << std::endl; }
++} tsStats;
++
+ void Search::Worker::do_move(
+   Position& pos, const Move move, const bool givesCheck, const bool capture, Stack& ss) {
+     // prefetch_key() does not model castling, en passant or promotion exactly.
+@@ -1428,6 +1435,19 @@
+                 extension = -3;
+         }
+ 
++        // Suspicious TT move: a shallower search said it fails high. Estimate the chance that this no longer
++        // holds (logistic model, see research/easy_conversion/suspicion_results.txt).
++        bool suspicious = false;
++        if (Eval::TsP && !PvNode && move == ttData.move && !excludedMove && !ss->ttPv && depth >= 5 && extension <= 0
++            && (ttData.bound & BOUND_LOWER) && is_valid(ttData.value) && ttData.value >= beta
++            && !is_decisive(ttData.value) && !is_decisive(beta) && ttData.depth > 0 && ttData.depth < depth && !seekMate)
++        {
++            const double z = -1.515 - 0.507 * std::min(int(ttData.value - beta), 400) / 100.0 - 0.833 * ss->inCheck
++                           + 0.32 * std::min(int(depth - ttData.depth), 6) - 0.062 * std::min(int(depth), 15)
++                           - 0.509 * cutNode - 1.433 * pos.capture(move) - 1.308 * int(mainHistory[us][move.raw()]) / 10000.0;
++            suspicious = 1000.0 / (1.0 + std::exp(-z)) >= Eval::TsP;
++        }
++
+         u64 nodeCount = rootNode ? u64(nodes) : 0;
+ 
+         // Step 17. Make the move
+@@ -1491,8 +1511,21 @@
+                 r += (givesCheck ? -r : r) / 4;
+         }
+ 
++        // Quick check of a suspicious TT move first. If it already fails, skip the full search.
++        bool stale = false;
++        if (suspicious && newDepth - Eval::TsRed >= 1)
++        {
++            const u64 before = nodes;
++            value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth - Eval::TsRed, !cutNode);
++            stale = value <= alpha;
++            tsStats.n++, tsStats.stale += stale, tsStats.nodes += u64(nodes) - before;
++        }
++
++        if (stale)
++        {}
++
+         // Apply the computed LMR
+-        if (depth >= 2 && moveCount > 1)
++        else if (depth >= 2 && moveCount > 1)
+         {
+             // In general we want to cap the LMR depth search at newDepth, but when
+             // reduction is negative, we allow this move a limited search extension

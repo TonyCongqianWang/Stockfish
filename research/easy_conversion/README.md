@@ -521,3 +521,12 @@ Where the pre-cutoff nodes go (`analyse_order.py`, `order_results.txt`, 80 searc
   (about 14% of all nodes: 75% of 19.1%).
 - Cost hardly depends on move type (relative cost 0.6-1.3) while the chance to cut falls from about 0.6 for the first move to 0.05 for later
   ones. Ordering by chance / cost would therefore rarely change the order at move-type level; not pursued.
+
+`OpLmr=1024+OpAbs=200`, extension on openings 2000-3499: +1.2 [-4.9, +7.3], 3000 games.
+
+### Suspicious TT moves (`suspicion.patch`)
+
+`analyse_suspicion.py` (`suspicion_results.txt`): for re-searched TT moves at depth >= 5, a linear score of facts known before the search
+(margin, depth gap, capture, history, cut node, check) has cross-validated AUC 0.757. The 12% with predicted risk above 20% are refuted
+28% of the time (average 9.7%) and hold 36% of all refutations. Engine: such a move first gets a search `TsRed` plies shallower; if that
+fails low, the full search is skipped. `TsP` = risk threshold in permille; `TsP=1` checks every TT move (control for targeting).

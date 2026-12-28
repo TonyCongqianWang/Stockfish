@@ -1,0 +1,8 @@
+1904116 re-searched TT moves at depth >= 5, not ttPv; refuted 9.7%; AUC 0.757 (margin only 0.691)
+intercept -1.515 {'margin/100 (cap 4)': -0.507, 'in check': -0.833, 'depth gap (cap 6)': 0.32, 'depth (cap 15)': -0.062, 'cut node': -0.509, 'capture': -1.433, 'history/10000': -1.308}
+  predicted > 0.15:  22.3% of moves, really refuted 23%, holds 52% of all refutations (51% weighted by size)
+  predicted > 0.20:  12.2% of moves, really refuted 28%, holds 36% of all refutations (35% weighted by size)
+  predicted > 0.25:   6.6% of moves, really refuted 35%, holds 23% of all refutations (23% weighted by size)
+  predicted > 0.30:   3.4% of moves, really refuted 41%, holds 15% of all refutations (14% weighted by size)
+  predicted > 0.40:   0.8% of moves, really refuted 57%, holds 5% of all refutations (4% weighted by size)
+  predicted > 0.50:   0.1% of moves, really refuted 67%, holds 1% of all refutations (0% weighted by size)
