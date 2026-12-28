@@ -513,3 +513,11 @@ Test 1 (`exp_order.py`): share of all nodes spent on moves tried before the cuto
 Nodes where the TT move fails but a later move cuts are under 2% of cutoffs, yet cost the most.
 
 Test 2 (`exp_goodenough.py`, `exp_proof.py`): does the cost of proving "+3.5 or more" with a null-window root search predict conversion?
+(Test 2 running.)
+
+Where the pre-cutoff nodes go (`analyse_order.py`, `order_results.txt`, 80 searches of 400k nodes, 1/16 of nodes sampled):
+
+- TT move failed: **75% is the TT move itself**, 22% later quiets, 3% captures. So this is about a stale TT move, not about ordering the rest
+  (about 14% of all nodes: 75% of 19.1%).
+- Cost hardly depends on move type (relative cost 0.6-1.3) while the chance to cut falls from about 0.6 for the first move to 0.05 for later
+  ones. Ordering by chance / cost would therefore rarely change the order at move-type level; not pursued.

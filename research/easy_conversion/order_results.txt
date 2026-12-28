@@ -1,0 +1,21 @@
+515827 sampled nodes, 1523662 moves
+
+nodes with a late cutoff: where the pre-cutoff nodes went
+  no TT move      pre-cutoff nodes 305460: TT move itself 0%, captures 28%, quiets 72%; the cutoff move costs 7 nodes on average, failed tries 4
+      concentration: the costliest 1% of these nodes hold 24% of the waste
+  TT move failed  pre-cutoff nodes 502596: TT move itself 75%, captures 3%, quiets 22%; the cutoff move costs 78 nodes on average, failed tries 41
+      concentration: the costliest 1% of these nodes hold 31% of the waste
+
+expected cut nodes without TT move, depth >= 4: chance to cut and cost by move type (cost of failed tries, in units of the node-type average at that depth)
+  quiet         1st      n= 39214  P(cut) 0.61  relative cost 1.26  chance/cost 0.48
+  quiet         2nd-3rd  n= 39059  P(cut) 0.18  relative cost 1.22  chance/cost 0.15
+  quiet         later    n= 44398  P(cut) 0.05  relative cost 0.60  chance/cost 0.09
+  quiet check   1st      n=   601  P(cut) 0.50  relative cost 1.33  chance/cost 0.37
+  quiet check   2nd-3rd  n=   951  P(cut) 0.16  relative cost 1.30  chance/cost 0.12
+  quiet check   later    n=  1186  P(cut) 0.05  relative cost 0.90  chance/cost 0.06
+  capture       1st      n= 23167  P(cut) 0.57  relative cost 1.02  chance/cost 0.56
+  capture       2nd-3rd  n=  4258  P(cut) 0.16  relative cost 1.13  chance/cost 0.14
+  capture       later    n=  7660  P(cut) 0.04  relative cost 0.65  chance/cost 0.06
+  capture check 1st      n=  1421  P(cut) 0.51  relative cost 1.29  chance/cost 0.40
+  capture check 2nd-3rd  n=   261  P(cut) 0.18  relative cost 1.19  chance/cost 0.15
+  capture check later    n=   613  P(cut) 0.04  relative cost 0.71  chance/cost 0.06
