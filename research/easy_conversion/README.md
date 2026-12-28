@@ -432,3 +432,16 @@ Bench counts (depth 13): with eval >= beta + 150 the quick pass finds a refutati
 passes that were verified only 0.7% failed. So "refutations first" has little to find there, and verification is mostly wasted.
 
 Matches: 40k nodes per move, `run_worker.sh`, one variant per machine, same 2000 openings.
+
+Round 1 (4000 games each, 40k nodes, 95% CI):
+
+| variant | Elo |
+|---|---|
+| `OpDepth=6` two passes | -10.9 [-16.2, -5.6] |
+| `OpDepth=6+OpAccept=1` first pass only | -2.1 [-7.3, +3.1] |
+| `OpDepth=6+OpRed=2+OpShift=150+OpAccept=1` shifted window | -14.3 [-19.6, -8.9] |
+| `OpPlain=200` direct pruning | -0.3 [-5.5, +4.9] |
+| `OpPlain=200+OpAbs=200` direct, only when winning | -1.8 [-7.2, +3.6] |
+
+Round 2 (`twopass2.patch`, adds `OpMaxEval`, `OpNoTT`, negative `OpPlain`). With eval below beta the quick pass finds a refutation
+at 30% of nodes (2308 of 7628) instead of 2%. Bench node counts are only a rough guide: `OpPlain` -100 and +100 both shrink the tree.
