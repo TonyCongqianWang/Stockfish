@@ -32,7 +32,7 @@ def report(d):
         v = np.array(v); m, se = v.mean(), v.std(ddof=1) / len(v)**.5
         print(f"  {p:34s} {2*len(v):6d} games  Elo {elo(m):+6.1f} [{elo(m-1.96*se):+6.1f},{elo(m+1.96*se):+6.1f}]  LOS {100*0.5*(1+math.erf((m-.5)/se/2**.5)):5.1f}%", flush=True)
 if __name__ == "__main__":
-    out, na, nb, a, n = sys.argv[1], *map(int, sys.argv[2:6]); O = json.load(open("openings.json"))[a:a + n]
+    out, na, nb, a, n = sys.argv[1], *map(int, sys.argv[2:6]); O = json.load(open(os.environ.get("OPENINGS", "openings.json")))[a:a + n]
     d = json.load(open(out)) if os.path.exists(out) else {}
     with Pool(4) as pool:
         for i, (p, s) in enumerate(pool.imap_unordered(pair, [(f, p, na, nb, a + i) for i, f in enumerate(O) for p in sys.argv[6:]], chunksize=1)):

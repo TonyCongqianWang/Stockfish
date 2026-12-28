@@ -369,3 +369,8 @@ The three do not differ measurably. Speed is not free in any of them, and winnin
 score level is closed as a lead. Last step: `confirm.json` retests the three search variants that came out mildly positive
 (TrapPenalty 8, ScBase 300, RhRed 50) on openings they have not seen, 4000 games each. Only this run counts as evidence, since
 the variants were picked for their first results.
+
+Retest (`confirm.json`, 4000 games each, 10k nodes): RhRed 50 +3.6 [-3.0, +10.2], ScBase 300 +1.5 [-5.0, +8.0],
+TrapPenalty 8 -1.0 [-7.6, +5.7]. None is confirmed; TrapPenalty and ScBase are dropped. RhRed 50 gets one final run
+(`final_rhred.json`): 12000 games on 6000 new openings (`openings2.json`). Criterion fixed in advance: it is a lead only if
+the 95% CI of that run alone excludes zero.
