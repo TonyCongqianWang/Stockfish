@@ -530,3 +530,5 @@ Where the pre-cutoff nodes go (`analyse_order.py`, `order_results.txt`, 80 searc
 (margin, depth gap, capture, history, cut node, check) has cross-validated AUC 0.757. The 12% with predicted risk above 20% are refuted
 28% of the time (average 9.7%) and hold 36% of all refutations. Engine: such a move first gets a search `TsRed` plies shallower; if that
 fails low, the full search is skipped. `TsP` = risk threshold in permille; `TsP=1` checks every TT move (control for targeting).
+
+`RfCut=60`, extension on openings 2000-3499: -4.5 [-10.5, +1.5], 3000 games; pooled 7000 games -2.4 [-6.3, +1.6].
