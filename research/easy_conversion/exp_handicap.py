@@ -1,9 +1,10 @@
 """Does the score of a handicapped search (leader only gets its first few moves per node) predict conversion beyond the eval?
 argv: nodes n_positions out.json. Outcomes come from games already played (convert*.json)."""
-import json, sys, time, numpy as np, chess, chess.engine
+import json, os, sys, time, numpy as np, chess, chess.engine
 from multiprocessing import Pool
 from common import open_engine, cp
 CFG = {"normal": {}, "h3": {"HcMoves": 3}, "h2": {"HcMoves": 2}, "h1": {"HcMoves": 1}, "h2d": {"HcMoves": 2, "HcDef": 1500}}
+if "CFG" in os.environ: CFG = {"normal": {}, **json.loads(os.environ["CFG"])}   # other handicaps, name -> options
 E = {}
 V = {1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 0}
 def run(a):

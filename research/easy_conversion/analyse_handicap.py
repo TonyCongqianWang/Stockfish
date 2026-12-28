@@ -1,7 +1,7 @@
 import json, sys, numpy as np
 from sklearn.ensemble import GradientBoostingRegressor as G
 d = json.load(open(sys.argv[1])); y = np.array([x["y"] for x in d]); f = lambda *k: np.array([[x[j] for j in k] for x in d], float); rng = np.random.default_rng(0)
-B = ("normal", "material", "pawns"); K = [k for k in ("h3", "h2", "h1", "h2d") if k in d[0]]
+B = ("normal", "material", "pawns"); K = [k for k in d[0] if k not in (*B, "y", "i")]
 def cv(X):
     p = np.zeros(len(y))
     for r in range(4):
@@ -10,8 +10,8 @@ def cv(X):
     return p / 4
 b = cv(f(*B)); e0 = (y - b)**2; R = lambda e, i: 1 - e[i].sum() / ((y[i] - y[i].mean())**2).sum(); A = np.arange(len(y)); bs = [rng.integers(0, len(y), len(y)) for _ in range(1000)]
 print(len(y), "positions; mean leader score %.3f; out-of-sample R2 with eval+material: %.4f" % (y.mean(), R(e0, A)))
-sh = f("h2")[rng.permutation(len(y))]
-for n, X in [("shuffled h2 (control)", sh)] + [(k, f(k)) for k in K] + [("all", f(*K))]:
+sh = f(K[-1])[rng.permutation(len(y))]
+for n, X in [("shuffled (control)", sh)] + [(k, f(k)) for k in K] + [("all", f(*K))]:
     e = (y - cv(np.hstack([f(*B), X])))**2; print("  + %-22s R2 %+.4f [%+.4f, %+.4f]" % (n, R(e, A) - R(e0, A), *np.percentile([R(e, i) - R(e0, i) for i in bs], [2.5, 97.5])))
 print("score lost by the handicap (normal - h), and leader's score residual by tercile of it (low to high):")
 for k in K:

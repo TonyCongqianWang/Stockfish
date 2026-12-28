@@ -485,3 +485,6 @@ Result (`handicap_results.txt`): **gate failed.** On top of eval and material (o
 that lose least under the handicap ("simple" wins) convert 1-2 points worse than predicted. The move-limited second pass is not built.
 
 Round 3 so far (4000 games): `RfCut=60` -0.8 [-6.0, +4.4]; `OpLmr=1024+OpAbs=200` +4.2 [-1.0, +9.4]. Both are being extended.
+
+Second mechanism, same gate (`optimistic_opponent.patch`, `optimistic_results.txt` when done): refutation history lowers node values at the
+*leader's* nodes only (`RhLambda`, 0..80 per node), so the opponent is optimistic exactly where our moves tend to be refuted.
