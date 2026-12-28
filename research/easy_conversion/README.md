@@ -14,10 +14,18 @@ Confidence intervals are 95%; sections below have details.
 | time by score level | harmful when strong (-29, -57 Elo), no gain when mild |
 | MultiPV + stable or "easy" move choice | costs more than it gains |
 | refutation history steering reductions (`RhRed` 50) | +1.0 Elo [-2.8, +4.8], 12000 games |
-| `ConvertSimplify` 1, leader 20k vs defender 60k nodes | first run +1.9 points, replication +0.3 [-1.1, +1.7], 2800 positions |
-| `TrapPenalty` 8 | -1.0 Elo [-7.6, +5.7]; conversion -1.1 points [-3.2, +1.0] |
+| `ConvertSimplify` 1, leader 20k vs defender 60k nodes | corrected draw rule: 0.0 points +- 1.4, 2800 positions (earlier runs used a faulty rule) |
+| `TrapPenalty` 8 | -1.0 Elo [-7.6, +5.7]; conversion -1.1 points [-3.2, +1.0]; conversion figure uses the faulty draw rule |
+| pruning harder when winning (`RfCut` 60) | -2.5 Elo [-5.8, +0.8], 10000 games |
+| two searches at winning cut nodes, obvious refutations first | -10.9 Elo with two passes; best variant (`OpPlain` 200) -0.2 [-3.5, +3.1], 10000 games |
+| losing side's replies searched 1 or 2 plies less (`OpLmr`+`OpAbs`) | screening +4.2 / +3.4; on 6000 new games +0.3 / +0.5; conversion +0.2 points +- 1.4 |
+| cost of proving a good-enough score at the root | does not predict conversion beyond eval and material (R2 -0.001 [-0.006, +0.003]) |
+| quick check of suspicious TT moves (`TsP`) | best variant: screening +3.5, on 6000 new games 0.0 +- 4.5; checking more moves loses (-7.2 [-12.9, -1.6] at 10% risk) |
 
 What holds up: refuted shallow decisions are predictable from position structure in unseen positions, but weakly (R2 0.16 -> 0.18).
+About 14% of nodes go to TT moves that then fail; which ones fail is partly predictable (AUC 0.76), but acting on it gained nothing.
+Difficulty not explained by eval, material or a 1M-node search is mostly specific to the node budget; the persistent part is small (correlation 0.07 [0.02, 0.13]).
+Screening winners shrank on new openings every time, so only extension results count.
 Scores should not carry difficulty. One-move measures of "cheap" positions mislead: errors accumulate over a game.
 
 Limits: 10k-60k nodes per move, node budgets instead of clocks, one thread. Gains below about 4 Elo or 1.5 conversion
@@ -569,3 +577,14 @@ mistakes). Part of the drop may come from the higher score at 10k, which leaves 
 `TsP=300+TsRed=2`, extension on openings 3500-4999: +2.0 [-4.4, +8.4], 3000 games.
 `TsP=300+TsRed=2`, openings 2000-3499: -2.1 [-8.5, +4.3]; new games only (6000) 0.0 +- 4.5; all 10000: +1.4 +- 3.5. Dropped.
 `TsP=200+TsRed=2`, extension on openings 2000-3499: -8.7 [-15.0, -2.4], 3000 games.
+
+### All results for the TT-move check (equal nodes, 40k)
+
+| variant | screening, 4000 games | new openings, 6000 games | all |
+|---|---|---|---|
+| `TsP=1` (all TT moves, control) | -5.1 [-10.5, +0.3] | | |
+| `TsP=100` | -7.2 [-12.9, -1.6] | | |
+| `TsP=200` | -1.3 [-6.8, +4.1] | | |
+| `TsP=300` | -1.0 [-6.3, +4.4] | | |
+| `TsP=200+TsRed=2` | +0.3 [-5.1, +5.7] | -4.1 +- 4.5 | -2.3 +- 3.4 |
+| `TsP=300+TsRed=2` | +3.5 [-2.2, +9.1] | 0.0 +- 4.5 | +1.4 +- 3.5 |
