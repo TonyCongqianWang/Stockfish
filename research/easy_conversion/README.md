@@ -374,3 +374,7 @@ Retest (`confirm.json`, 4000 games each, 10k nodes): RhRed 50 +3.6 [-3.0, +10.2]
 TrapPenalty 8 -1.0 [-7.6, +5.7]. None is confirmed; TrapPenalty and ScBase are dropped. RhRed 50 gets one final run
 (`final_rhred.json`): 12000 games on 6000 new openings (`openings2.json`). Criterion fixed in advance: it is a lead only if
 the 95% CI of that run alone excludes zero.
+
+**Final run** (`final_rhred.json`, 12000 games): RhRed 50 +1.0 [-2.8, +4.8]. It fails the criterion fixed in advance, so it is not
+a lead. Remaining gap: these variants were only tested at equal budgets. `exp_convert.py` tests conversion directly: the side
+ahead by 1.2-2.5 pawns plays the variant with 20k nodes against base with 60k, paired with base on the same positions.
