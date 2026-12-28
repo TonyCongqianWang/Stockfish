@@ -445,3 +445,6 @@ Round 1 (4000 games each, 40k nodes, 95% CI):
 
 Round 2 (`twopass2.patch`, adds `OpMaxEval`, `OpNoTT`, negative `OpPlain`). With eval below beta the quick pass finds a refutation
 at 30% of nodes (2308 of 7628) instead of 2%. Bench node counts are only a rough guide: `OpPlain` -100 and +100 both shrink the tree.
+
+`convert3_*.json`: conversion test (20k vs 60k nodes) of the two winning-only variants on the 2800 `convert2` positions, reusing the
+base games as control (24 of 24 replayed control games were identical). Run in progress; the files hold only the control until it ends.
