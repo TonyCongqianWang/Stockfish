@@ -543,3 +543,8 @@ pawns (out-of-sample R2 0.19), the cost of proving +3.5 adds -0.001 [-0.006, +0.
 waste and rank +0.006 [-0.004, +0.015]. "All features" reaches +0.012 [+0.002, +0.023] with boosted trees but -0.005 with a linear
 model, so it is not trusted. **A cheap proof does not mean an easier win.** The two games per position correlate at 0.30, so much of the
 real difference between positions is still unexplained; `exp_deep.py` checks whether a deeper search explains it.
+
+**Difficulty is real and not just eval error** (`deep_results.txt`, `board_results.txt`). From the correlation between the two games per position, up to
+0.46 [0.40, 0.51] of the variance is position-specific. Eval and material reach 0.19-0.21, and a 1M-node search lifts that only to 0.20-0.22.
+Caveat: the two games start alike, so part of the shared variance may be repeated lines of play rather than difficulty.
+`board_results.txt` tests plain board features on top.

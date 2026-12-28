@@ -1,0 +1,4 @@
+ceiling for R2 of a 2-game mean, from the correlation between games: 0.46 [0.40, 0.51]
+boosted trees R2 baseline 0.192, with 1M-node score 0.200, gain +0.008 [-0.006, +0.021]
+linear        R2 baseline 0.207, with 1M-node score 0.217, gain +0.011 [-0.002, +0.022]
+leader's mean score by 1M-node eval: [-1500,200) nan (n=0)  [200,300) 0.529 (n=166)  [300,400) 0.644 (n=442)  [400,500) 0.749 (n=423)  [500,700) 0.833 (n=464)  [700,1501) 0.972 (n=9)

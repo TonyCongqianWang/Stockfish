@@ -1,0 +1,4 @@
+boosted trees board features       R2 0.200 -> 0.199  gain -0.001 [-0.010, +0.008]
+boosted trees shuffled (control)   R2 0.200 -> 0.197  gain -0.003 [-0.009, +0.003]
+linear        board features       R2 0.217 -> 0.208  gain -0.009 [-0.022, +0.004]
+linear        shuffled (control)   R2 0.217 -> 0.200  gain -0.018 [-0.031, -0.006]
