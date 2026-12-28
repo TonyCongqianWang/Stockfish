@@ -1,0 +1,17 @@
+2056089 events, refuted 10.4%
+logistic coefficients: {'margin/100': -0.578, '(eval-beta)/100': -0.065, 'in check': -0.651, 'depth gap': 0.272, 'depth': -0.089, 'cut node': -0.56, 'ttPv': 0.39, 'capture': -1.534, 'history/10000': -1.046, '|corr|/1000': 0.025}
+AUC / refuted% among safest 10/25/50%
+  0.643   3.58  4.52  6.36   margin/100
+  0.644   3.11  4.32  6.33   margin/100 + (eval-beta)/100 + in check
+  0.659   3.12  4.20  6.05   margin/100 + cut node
+  0.662   3.18  4.16  6.00   margin/100 + depth + depth gap
+  0.660   2.76  4.01  6.02   margin/100 + (eval-beta)/100 + in check + cut node
+  0.679   2.28  3.64  5.66   margin/100 + (eval-beta)/100 + in check + depth gap + depth + cut node
+  0.735   1.11  2.46  4.35   margin/100 + (eval-beta)/100 + in check + depth gap + depth + cut node + ttPv + capture + history/10000 + |corr|/1000
+refuted% by static eval minus beta (rows) x margin (cols 0-50 50-150 150-404); share of events
+   -2001.. -200:  11.2% ( 5.5%)    5.9% ( 4.0%)    4.7% ( 1.9%)
+    -200..  -50:  17.3% ( 6.5%)    9.7% ( 3.3%)    8.5% ( 1.2%)
+     -50..   50:  17.4% (16.7%)   10.4% ( 4.5%)    9.9% ( 1.2%)
+      50..  200:  12.4% ( 9.0%)    9.3% ( 5.3%)    7.4% ( 2.0%)
+     200.. 2001:  11.9% ( 2.9%)    7.9% ( 3.4%)    5.2% ( 2.8%)
+by cut node: no 18.1% (13% of events), yes 9.3%

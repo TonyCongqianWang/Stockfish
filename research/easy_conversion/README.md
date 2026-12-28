@@ -303,3 +303,19 @@ Results at 5k and 20k (`levels_results.txt`, `material_results.txt`):
   queen endgames are costly to convert rather than misjudged. The centipawn scale does not explain it.
 - The bishop-rook difference jumps around (+0.075, -0.002, +0.060), so single-level type effects of
   this size should not be trusted without more positions (only 50 here have queens).
+
+## Refuted decisions: is difficulty predictable, and what is it good for?
+
+`log_refutations.patch` logs each node where a shallower TT lower bound (>= beta) is re-searched
+deeper: did the hash move hold, and how much was lost. 3.2M events, 120 positions, 1M nodes each.
+
+- `analyse_refute.py` (`refute_results.txt`): replayed online and scored only on unseen positions, history
+  tables keyed by pawns, pieces, material and moves add ~0.02 R2 (0.163 -> 0.182) to a baseline that
+  knows depths, margins and move history. Shuffled keys and a per-search average add almost nothing,
+  so the signal is real and structural, but small.
+- `analyse_shortcut.py` (`shortcut_results.txt`): the small ProbCut shortcut (fixed margin 404) ignores the two
+  strongest reliability signals: hash move is a capture (worth ~265 margin units) and its main history.
+
+`leads.patch` adds options for both leads (A: `ScBase`/`ScCap`/`ScHist` shortcut margin; B: `RhLambda`, refutation
+history subtracted from node values). `match2.py` plays them from 3005 distinct openings
+(`gen_openings.py`). Matches are running.

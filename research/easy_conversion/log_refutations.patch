@@ -1,0 +1,71 @@
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -24,6 +24,8 @@
+ #include <cassert>
+ #include <chrono>
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstdint>
+ #include <cstdlib>
+ #include <initializer_list>
+@@ -123,6 +125,11 @@
+     return 14120 * pcv + 9650 * micv + 12401 * (wnpcv + bnpcv) + cntcv;
+ }
+ 
++#pragma pack(push, 1)
++struct RfRec { u64 key; u32 pawn, minor, npw, npb, mat; i16 pieceTo, prev, loss, margin, seval, hist; i32 corr; i8 depth, ttDepth, ply; u8 npm, flags; };
++#pragma pack(pop)
++FILE* rfFile() { static FILE* f = std::getenv("RF_LOG") ? fopen(std::getenv("RF_LOG"), "ab") : nullptr; return f; }
++
+ // Add correctionHistory value to raw staticEval and guarantee evaluation
+ // does not hit the tablebase range.
+ Value to_corrected_static_eval(const Value v, const int cv) {
+@@ -1241,6 +1248,7 @@
+     value = bestValue;
+ 
+     int moveCount = 0;
++    Value rfVal = VALUE_NONE;
+     int trapCount = 0;  // experimental, see Eval::TrapPenalty
+ 
+     // Step 14. Loop through all legal moves until no moves remain
+@@ -1571,6 +1579,9 @@
+         if (threads.stop.load(std::memory_order_relaxed))
+             return VALUE_ZERO;
+ 
++        if (move == ttData.move)
++            rfVal = value;
++
+         if (rootNode)
+         {
+             RootMove& rm = *std::find(rootMoves.begin(), rootMoves.end(), move);
+@@ -1642,6 +1653,29 @@
+ 
+     assert(moveCount || !ss->inCheck || excludedMove || !MoveList<ALL>(pos).size());
+ 
++    if (rfFile() && !rootNode && !excludedMove && moveCount && rfVal != VALUE_NONE && ttData.move
++        && (ttData.bound & BOUND_LOWER) && ttData.value >= beta && ttData.depth > 0
++        && depth > ttData.depth && !is_decisive(ttData.value) && !is_decisive(rfVal))
++    {
++        const Move  t = ttData.move;
++        const Move  p = (ss - 1)->currentMove;
++        RfRec       x;
++        x.key = pos.key(); x.pawn = u32(pos.pawn_key()); x.minor = u32(pos.minor_piece_key());
++        x.npw = u32(pos.non_pawn_key(WHITE)); x.npb = u32(pos.non_pawn_key(BLACK)); x.mat = u32(pos.material_key());
++        x.pieceTo = i16(int(pos.moved_piece(t)) * 64 + int(t.to_sq()));
++        x.prev    = p.is_ok() ? i16(int(pos.piece_on(p.to_sq())) * 64 + int(p.to_sq())) : i16(-1);
++        x.loss    = i16(rfVal >= beta ? 0 : std::clamp(int(ttData.value - rfVal), 1, 2000));
++        x.margin  = i16(std::clamp(int(ttData.value - beta), 0, 2000));
++        x.seval   = i16(ss->inCheck ? 0 : std::clamp(int(ss->staticEval - beta), -2000, 2000));
++        x.hist    = i16(std::clamp(int(mainHistory[us][t.raw()]), -32000, 32000));
++        x.corr    = i32(correctionValue / 4096);
++        x.depth = i8(std::min(int(depth), 120)); x.ttDepth = i8(std::min(int(ttData.depth), 120));
++        x.ply = i8(std::min(ss->ply, 120)); x.npm = u8(std::min(255, int(pos.non_pawn_material()) / 100));
++        x.flags = u8((pos.side_to_move() == BLACK) | pos.capture(t) << 1 | (pos.capture(t) && p.is_ok() && t.to_sq() == p.to_sq() && priorCapture) << 2
++                     | ss->inCheck << 3 | ss->ttPv << 4 | cutNode << 5);
++        fwrite(&x, sizeof x, 1, rfFile());
++    }
++
+     // Experimental: a node where the side to move has tempting moves that only fail
+     // at full depth (traps) is practically worse for that side.
+     if (Eval::TrapPenalty && trapCount && !rootNode && !excludedMove && !is_decisive(bestValue))
