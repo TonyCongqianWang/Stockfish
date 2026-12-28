@@ -560,3 +560,8 @@ Caveat: the two games start alike, so part of the shared variance may be repeate
 Quick check of suspicious TT moves, 4000 games each: `TsP=200` -1.3 [-6.8, +4.1]; `TsP=1` (control, all TT moves) -5.1 [-10.5, +0.3].
 `TsP=300+TsRed=2` +3.5 [-2.2, +9.1]; `TsP=200+TsRed=2` +0.3 [-5.1, +5.7]. Both extended on openings 2000-4999; `TsP=300` and `TsP=400+TsRed=2` screened next.
 `OpLmr=2048+OpAbs=200`, extension on openings 2000-3499: +1.2 [-5.3, +7.6], 3000 games.
+
+**Most of that "hidden difficulty" does not persist** (`repeat_results.txt`; same positions replayed at 10k vs 120k nodes, one game each, leader scores 0.848).
+After removing eval, material and the 1M-node score, two games at the same budget still correlate 0.18 [0.13, 0.24], but a 5k game and a 10k game only
+0.07 [0.02, 0.13]. So the 0.46 ceiling above overstates what is learnable: well over half of the unexplained part is specific to the budget (repeated lines or
+mistakes). Part of the drop may come from the higher score at 10k, which leaves less variation. A small persistent part remains, bounded away from zero.

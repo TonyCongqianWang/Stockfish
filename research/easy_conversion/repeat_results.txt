@@ -1,0 +1,9 @@
+sample game records: [[0.0, 24], [0.0, 41]] [[1.0, 30]]
+mean score 5k/60k 0.721, 10k/120k 0.848
+raw: two games, same budget                    0.299 [0.251, 0.346]
+raw: mean of 5k games vs 10k game              0.251 [0.202, 0.303]
+raw: single 5k game vs 10k game                0.220 [0.169, 0.269]
+raw: other single 5k game vs 10k game          0.183 [0.135, 0.237]
+after eval+material+1M eval: same budget       0.183 [0.131, 0.236]
+after eval+material+1M eval: a vs 10k          0.072 [0.016, 0.122]
+after eval+material+1M eval: b vs 10k          0.071 [0.016, 0.126]
