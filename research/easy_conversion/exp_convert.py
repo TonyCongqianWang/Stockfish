@@ -1,6 +1,6 @@
 """Conversion with less time: the side ahead (+120..+250 cp) plays the variant with few nodes against base with more.
 Paired: every variant and base play the same positions with the same seeds.
-argv: gen count file | play out.json positions.json leader_nodes defender_nodes variant [variant ...]"""
+argv: gen count file [seed] | play out.json positions.json leader_nodes defender_nodes variant [variant ...]"""
 import json, random, sys, chess, chess.engine, numpy as np
 from multiprocessing import Pool
 from common import open_engine, cp
@@ -23,7 +23,7 @@ def one(a):
 if __name__ == "__main__":
     if sys.argv[1] == "gen":
         k = int(sys.argv[2]) // 16 + 1
-        with Pool(4) as p: o = sorted({tuple(x) for r in p.imap_unordered(gen, [(5000 + s, k) for s in range(16)]) for x in r})
+        with Pool(4) as p: o = sorted({tuple(x) for r in p.imap_unordered(gen, [(int(sys.argv[4] if len(sys.argv) > 4 else 5000) + s, k) for s in range(16)]) for x in r})
         random.Random(0).shuffle(o); json.dump(o, open(sys.argv[3], "w"), indent=0); print(len(o), "positions")
     else:
         P = json.load(open(sys.argv[3])); nl, nd = int(sys.argv[4]), int(sys.argv[5]); V = ["base"] + sys.argv[6:]; d = {v: [None] * len(P) for v in V}

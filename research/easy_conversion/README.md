@@ -383,3 +383,15 @@ ahead by 1.2-2.5 pawns plays the variant with 20k nodes against base with 60k, p
 for policy `base`, `match2.game` gave both sides the same engine process, so the 20k leader reused the hash table of the 60k
 defender. Fixed; the invalid games are kept in `convert_invalid_control.json`. The variants' own games were not affected, nor
 were the earlier `match2.py` runs, which never played policy `base`.
+
+**Conversion with less time, corrected** (`convert_results.json`, 1216 positions, leader 20k vs defender 60k; unmodified leader
+scores 0.657):
+
+| variant | change in leader's score |
+|---|---|
+| ConvertSimplify 1 | +0.019 [-0.001, +0.040] |
+| RhRed 50 | +0.009 [-0.013, +0.030] |
+| TrapPenalty 8 | -0.011 [-0.032, +0.010] |
+
+ConvertSimplify is repeated alone on 2800 new positions (`convert2_*.json`). Criterion fixed in advance: the 95% CI of the new
+positions alone must exclude zero.
