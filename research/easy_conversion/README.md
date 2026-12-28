@@ -479,3 +479,9 @@ The second pass would then prefer a root move that survives, even at a lower eva
 
 Gate before building it (`exp_handicap.py`, `analyse_handicap.py`, `handicap.patch`): does the handicapped score predict conversion
 beyond eval, material and pawns? Outcomes are the mean of 4 games already played on each of the 2800 `convert2` positions.
+
+Result (`handicap_results.txt`): **gate failed.** On top of eval and material (out-of-sample R2 0.259) the handicapped score adds
++0.002 to +0.004, all intervals include zero and a shuffled control adds +0.002. The residual trend is small and has the *wrong* sign: positions
+that lose least under the handicap ("simple" wins) convert 1-2 points worse than predicted. The move-limited second pass is not built.
+
+Round 3 so far (4000 games): `RfCut=60` -0.8 [-6.0, +4.4]; `OpLmr=1024+OpAbs=200` +4.2 [-1.0, +9.4]. Both are being extended.
