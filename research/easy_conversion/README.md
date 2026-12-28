@@ -442,6 +442,7 @@ Round 1 (4000 games each, 40k nodes, 95% CI):
 | `OpDepth=6+OpRed=2+OpShift=150+OpAccept=1` shifted window | -14.3 [-19.6, -8.9] |
 | `OpPlain=200` direct pruning | -0.3 [-5.5, +4.9] |
 | `OpPlain=200+OpAbs=200` direct, only when winning | -1.8 [-7.2, +3.6] |
+| `OpDepth=6+OpAccept=1+OpMargin=500` first pass only, stricter (2800 games, stopped at the time limit) | -5.2 [-11.4, +1.0] |
 
 Round 2 (`twopass2.patch`, adds `OpMaxEval`, `OpNoTT`, negative `OpPlain`). With eval below beta the quick pass finds a refutation
 at 30% of nodes (2308 of 7628) instead of 2%. Bench node counts are only a rough guide: `OpPlain` -100 and +100 both shrink the tree.
