@@ -466,3 +466,7 @@ Round 2 results so far (40k nodes):
 Round 3 (`twopass3.patch`): no extra searches. `RfCut` shrinks the reverse futility margin by that percentage where beta >= `RfAbs`
 (200), so whole subtrees are cut sooner when winning; `OpLmr` reduces the far-behind side's quiet replies more instead of pruning them.
 Rule: a variant that screens above -1 Elo is extended to 10000 games on openings not used before.
+
+Conversion test (`convert3_*.json`, 2800 positions, 20k vs 60k nodes, change in leader's score):
+`OpDepth=6+OpAccept=1+OpAbs=200` -0.014 [-0.028, 0.000]; `OpPlain=200+OpAbs=200` -0.005 [-0.019, +0.009]. No sign of cheaper wins.
+`convert4_*.json`: the same for `RfCut=30` and `OpLmr=1024+OpAbs=200`; only the control until that run ends.
