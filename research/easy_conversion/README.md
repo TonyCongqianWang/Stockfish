@@ -548,3 +548,13 @@ real difference between positions is still unexplained; `exp_deep.py` checks whe
 0.46 [0.40, 0.51] of the variance is position-specific. Eval and material reach 0.19-0.21, and a 1M-node search lifts that only to 0.20-0.22.
 Caveat: the two games start alike, so part of the shared variance may be repeated lines of play rather than difficulty.
 `board_results.txt` tests plain board features on top.
+
+### Conversion replay with the corrected draw rule (2800 `convert2` positions, 20k vs 60k nodes)
+
+| variant | half a | half b | both |
+|---|---|---|---|
+| base leader score | 0.689 | 0.704 | 0.697 |
+| `ConvertSimplify=1` | +0.006 [-0.014, +0.026] | -0.006 [-0.026, +0.014] | 0.000 +- 0.014 |
+| `OpLmr=1024+OpAbs=200` | +0.004 [-0.016, +0.024] | 0.000 [-0.021, +0.021] | +0.002 +- 0.014 |
+
+Quick check of suspicious TT moves, 4000 games each: `TsP=200` -1.3 [-6.8, +4.1]; `TsP=1` (control, all TT moves) -5.1 [-10.5, +0.3].
