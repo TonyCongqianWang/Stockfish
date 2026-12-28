@@ -558,3 +558,5 @@ Caveat: the two games start alike, so part of the shared variance may be repeate
 | `OpLmr=1024+OpAbs=200` | +0.004 [-0.016, +0.024] | 0.000 [-0.021, +0.021] | +0.002 +- 0.014 |
 
 Quick check of suspicious TT moves, 4000 games each: `TsP=200` -1.3 [-6.8, +4.1]; `TsP=1` (control, all TT moves) -5.1 [-10.5, +0.3].
+`TsP=300+TsRed=2` +3.5 [-2.2, +9.1]; `TsP=200+TsRed=2` +0.3 [-5.1, +5.7]. Both extended on openings 2000-4999; `TsP=300` and `TsP=400+TsRed=2` screened next.
+`OpLmr=2048+OpAbs=200`, extension on openings 2000-3499: +1.2 [-5.3, +7.6], 3000 games.
