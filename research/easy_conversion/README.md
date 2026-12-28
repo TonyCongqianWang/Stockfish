@@ -420,3 +420,15 @@ positions alone must exclude zero.
 
 **Replication** (`convert2_a.json`, `convert2_b.json`, 2800 new positions): ConvertSimplify 1 changes the leader's score by
 +0.003 [-0.011, +0.017]. It fails the criterion fixed in advance; the first +0.019 was mostly luck. Experiments stop here.
+
+## Two-pass search at high-eval cut nodes
+
+`twopass.patch` (options `Op*`): at a cut node with eval >= beta + `OpEval`, search the node first with the opponent's quiet moves
+facing a much stricter futility margin (`OpMargin`). Only the opponent is weakened, so a refutation found is real; a fail high is
+optimistic and is verified by a normal search (`OpAccept` 0), or accepted, optionally with a raised window (`OpShift`) and lower
+depth (`OpRed`). `OpPlain` applies the stricter margin directly at such all nodes. `OpAbs` limits it to winning positions.
+
+Bench counts (depth 13): with eval >= beta + 150 the quick pass finds a refutation at only 1.9% of 28905 nodes, and of 18911
+passes that were verified only 0.7% failed. So "refutations first" has little to find there, and verification is mostly wasted.
+
+Matches: 40k nodes per move, `run_worker.sh`, one variant per machine, same 2000 openings.
