@@ -567,3 +567,5 @@ After removing eval, material and the 1M-node score, two games at the same budge
 mistakes). Part of the drop may come from the higher score at 10k, which leaves less variation. A small persistent part remains, bounded away from zero.
 `OpLmr=2048+OpAbs=200`, last 3000: -0.1 [-6.3, +6.1]; new games only (6000) +0.5 +- 4.5; all 10000: +1.7 +- 3.4. Dropped, like the one-ply version.
 `TsP=300+TsRed=2`, extension on openings 3500-4999: +2.0 [-4.4, +8.4], 3000 games.
+`TsP=300+TsRed=2`, openings 2000-3499: -2.1 [-8.5, +4.3]; new games only (6000) 0.0 +- 4.5; all 10000: +1.4 +- 3.5. Dropped.
+`TsP=200+TsRed=2`, extension on openings 2000-3499: -8.7 [-15.0, -2.4], 3000 games.
