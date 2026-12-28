@@ -3,7 +3,7 @@ one piece per side of the same type (Q/R/B/N). The leader has one extra pawn.
 Usage: exp_endgame.py gen | play <leader_nodes> <defender_nodes> <games> <out.json>"""
 import json, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 TYPES = {"Q": chess.QUEEN, "R": chess.ROOK, "B": chess.BISHOP, "N": chess.KNIGHT}
 BUCKETS = [(50, 100), (100, 150), (150, 250), (250, 400)]
 CAP = 40    # positions per type and bucket
@@ -40,7 +40,7 @@ def play(a):
     try:
         b = chess.Board(p["fen"]); hi = 0; res = 0.5; ply = 0
         for ply in range(300):
-            o = b.outcome(claim_draw=True)
+            o = outcome(b)
             if o: res = 0.5 if o.winner is None else float(o.winner); break
             e, n = (L, ln) if b.turn else (D, dn)
             r = e.play(b, chess.engine.Limit(nodes=rng.randint(int(.7 * n), int(1.3 * n))), info=chess.engine.INFO_SCORE)

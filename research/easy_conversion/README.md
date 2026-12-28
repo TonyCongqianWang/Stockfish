@@ -488,3 +488,28 @@ Round 3 so far (4000 games): `RfCut=60` -0.8 [-6.0, +4.4]; `OpLmr=1024+OpAbs=200
 
 Second mechanism, same gate (`optimistic_opponent.patch`, `optimistic_results.txt` when done): refutation history lowers node values at the
 *leader's* nodes only (`RhLambda`, 0..80 per node), so the opponent is optimistic exactly where our moves tend to be refuted.
+
+`optimistic_results.txt`: the optimistic-opponent score also adds nothing (R2 +0.001 to +0.002, intervals include zero). Gate failed.
+Round 3, 4000 games each: `RfCut=30` -4.7 [-10.0, +0.6]; `RfCut=30+RfAbs=-3000` -3.0 [-8.3, +2.2]; `OpLmr=1024` -2.6 [-7.9, +2.7];
+`OpPlain=-100` -0.5 [-5.7, +4.7]; `OpDepth=6+OpRed=2+OpAccept=1` -7.3 [-12.6, -2.0]. Round 2, last: `OpEval=-3000+OpMaxEval=0+OpMargin=500` -4.5 [-9.7, +0.7].
+
+## Correction: draw rule bug in all game scripts
+
+Games ended through `outcome(claim_draw=True)`, which also reports a draw when the side to move merely has a legal move that would
+repeat a third time. `check_draw_rule.py` replays with the correct rule: 2% of equal-budget match games were scored wrongly (small
+dilution), but **12% of the 20k-vs-60k conversion games**, mostly wins cut off as draws at a median of +3.4. All conversion results above
+(`convert*`, the outcomes used by both gates, and earlier handicapped playouts) are therefore blurred and are being redone where they
+matter. Also new: queen or rook against a bare king counts as won, since low-node searches can shuffle it into the 50-move rule.
+
+## Move ordering and "good enough" at the root (`order_proof.patch`)
+
+Test 1 (`exp_order.py`): share of all nodes spent on moves tried before the cutoff move, i.e. the ceiling for better ordering.
+
+| nodes per search | total | no TT move | TT move failed | excluded-move search |
+|---|---|---|---|---|
+| 40k (400 positions) | 23.8% | 9.0% | 13.2% | 1.6% |
+| 400k (80 positions) | 30.8% | 9.0% | 19.1% | 2.7% |
+
+Nodes where the TT move fails but a later move cuts are under 2% of cutoffs, yet cost the most.
+
+Test 2 (`exp_goodenough.py`, `exp_proof.py`): does the cost of proving "+3.5 or more" with a null-window root search predict conversion?

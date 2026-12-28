@@ -3,7 +3,7 @@ This is the primary test: engine play, same nodes for both, result = game score.
 Usage: SF_ENGINE=<bin> python3 exp_match.py <pairs per position> <nodes> <policy,policy,...> <out.json>"""
 import json, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 import exp_round2 as r2
 
 r2.GATE, r2.MARGIN = 50, 10
@@ -39,7 +39,7 @@ def play(args):
         board = chess.Board(fen); me = board.turn if leader else not board.turn
         hi = lo = dr = 0; res = None
         for ply in range(MAX_PLIES):
-            o = board.outcome(claim_draw=True)
+            o = outcome(board)
             if o: res = 0.5 if o.winner is None else float(o.winner == me); break
             n = rng.randint(int(nodes * .8), int(nodes * 1.2))
             if board.turn == me:

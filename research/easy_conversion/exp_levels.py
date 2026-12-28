@@ -2,7 +2,7 @@
 Usage: exp_levels.py regret | play <leader_nodes> <defender_nodes> <games> [limit]"""
 import json, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 Lim = chess.engine.Limit
 POS = [p for p in json.load(open("endgame_positions.json")) if p["eval"] < 250]
 
@@ -11,7 +11,7 @@ def play(a):
     try:
         b = chess.Board(p["fen"]); hi = dr = 0; res = 0.5
         for ply in range(300):
-            o = b.outcome(claim_draw=True)
+            o = outcome(b)
             if o: res = 0.5 if o.winner is None else float(o.winner); break
             e, n = (L, ln) if b.turn else (D, dn)
             r = e.play(b, Lim(nodes=rng.randint(int(.7 * n), int(1.3 * n))), info=chess.engine.INFO_SCORE)
@@ -34,7 +34,7 @@ def regret(p, points=6, ref=100000, deep=200000):
             i = e.analyse(c, Lim(nodes=deep), game=object())
             return i["wdl"].white().expectation(), max(-1000, min(1000, cp(i["score"], True)))
         k = 0
-        while k < points and not b.is_game_over(claim_draw=True):
+        while k < points and outcome(b) is None:
             mv = e.play(b, Lim(nodes=ref), game=object()).move
             if b.turn:
                 k += 1; picks = {n: [e.play(b, Lim(nodes=int(n * f)), game=object()).move for f in (.7, 1, 1.3)] for n in out}

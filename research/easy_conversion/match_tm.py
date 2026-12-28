@@ -2,7 +2,7 @@
 argv: out.json bank inc first n rule [rule ...]. The rule sees only our own previous score (known before searching)."""
 import json, math, os, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 from match2 import report
 W = []
 def slope(v, b=50):
@@ -23,7 +23,7 @@ def game(fen, rule, white, bank, inc, seed):
     while len(W) < 2: W.append(open_engine(wdl=False))
     r = random.Random(seed); b = chess.Board(fen); left = {True: bank, False: bank}; last = {True: 60, False: 60}; used = {True: 0, False: 0}; gid = object(); hi = lo = dr = 0; res = .5
     for ply in range(300):
-        o = b.outcome(claim_draw=True)
+        o = outcome(b)
         if o: res = 0.5 if o.winner is None else float(o.winner == white); break
         me = b.turn == white; f = 1.0 if not me else BRULE[rule](last[me], b) if rule in BRULE else RULE[rule](last[me])
         left[me] += inc; n = int(min(.5 * left[me], (left[me] / 25 + .8 * inc) * f * r.uniform(.85, 1.15)))

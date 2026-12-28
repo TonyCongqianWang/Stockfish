@@ -1,0 +1,8 @@
+2800 positions; mean leader score 0.657; out-of-sample R2 with eval+material: 0.2811
+  + shuffled (control)     R2 -0.0024 [-0.0050, +0.0001]
+  + rh100                  R2 +0.0022 [-0.0020, +0.0064]
+  + rh300                  R2 +0.0012 [-0.0019, +0.0044]
+  + all                    R2 +0.0012 [-0.0031, +0.0055]
+score lost by the handicap (normal - h), and leader's score residual by tercile of it (low to high):
+  rh100 median   29 cp   +0.003±0.005  +0.001±0.005  -0.004±0.005
+  rh300 median   69 cp   -0.001±0.005  -0.003±0.005  +0.004±0.005

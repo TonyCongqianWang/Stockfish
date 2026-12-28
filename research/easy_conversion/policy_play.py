@@ -2,7 +2,7 @@
 All policy signals are free by-products of its own MultiPV-3 search (same node budget)."""
 import json, random, statistics, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 
 US, OPP = (1000, 2500), (3000, 6000)
 MAX_PLIES, GATE, MARGIN, K = 200, 150, 40, 3
@@ -58,7 +58,7 @@ def play(args):
         board = chess.Board(fen); us = board.turn; s = 0
         sw = sl = sd = 0
         for ply in range(MAX_PLIES):
-            o = board.outcome(claim_draw=True)
+            o = outcome(board)
             if o: return fen, policy, (0.5 if o.winner is None else float(o.winner == us))
             if board.turn == us:
                 mv = choose(policy, a, board, rng.randint(*US))

@@ -1,0 +1,167 @@
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -112,6 +112,7 @@
+           return std::nullopt;
+       }));
+ 
++    options.add("ProofBeta", Option(30000, -30000, 30000, [](const Option& o) { Eval::ProofBeta = int(o); return std::nullopt; }));
+     options.add(  //
+       "TrapPenalty", Option(0, 0, 200, [](const Option& o) {
+           Eval::TrapPenalty = int(o);
+--- a/src/evaluate.cpp
++++ b/src/evaluate.cpp
+@@ -38,6 +38,7 @@
+ // Applies material and rule50 scaling to the raw NNUE eval
+ int Eval::ConvertSimplify = 0;
+ int Eval::TrapPenalty     = 0;
++int Eval::ProofBeta = 30000;
+ 
+ static Value scale_evaluation(Value nnue, const Position& pos) {
+     int v = nnue;
+--- a/src/evaluate.h
++++ b/src/evaluate.h
+@@ -55,6 +55,7 @@
+ // node, i.e. a reduced move that fails high at reduced depth but fails low at full depth.
+ // 0 disables it.
+ extern int TrapPenalty;
++extern int ProofBeta;
+ 
+ }  // namespace Eval
+ 
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -19,6 +19,11 @@
+ #include "search.h"
+ 
+ #include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <unistd.h>
+ #include <array>
+ #include <atomic>
+ #include <cassert>
+@@ -324,7 +329,22 @@
+     (void) network[numaAccessToken];
+ }
+ 
++// Where do nodes go before a cutoff move is found? Categories: 0 no TT move, 1 TT move did not cut, 2 excluded-move search.
++// waste = nodes under moves tried before the cutoff move, counted once (outermost node only).
++struct OrderLog {
++    u64 waste[2][3] = {}, cuts[2][4] = {}, tried[2][4] = {}, fails[2][3] = {};  // [side: 0 root side][category]; category 3: TT move cut
++    u32 id = 0;
++    std::FILE* f = nullptr;
++    OrderLog() { if (const char* p = std::getenv("ORDER_LOG")) f = std::fopen((std::string(p) + "." + std::to_string(getpid())).c_str(), "ab"); }
++};
++thread_local OrderLog orderLog;
++struct OrderRow { u32 id; u32 nodes; int hist; unsigned char depth, cat, rank, flags; };  // flags: 1 capture 2 check 4 tt 8 cut 16 cutNode
++
+ void Search::Worker::start_searching() {
++    for (auto& a : orderLog.waste) for (auto& x : a) x = 0;
++    for (auto& a : orderLog.cuts) for (auto& x : a) x = 0;
++    for (auto& a : orderLog.tried) for (auto& x : a) x = 0;
++    for (auto& a : orderLog.fails) for (auto& x : a) x = 0;
+ 
+     accumulatorStack.reset();
+ 
+@@ -394,6 +414,19 @@
+     if (!uciPvSent || bestThread != this)
+         main_manager()->output_pv(*bestThread, threads, tt, bestThread->rootDepth);
+ 
++    {
++        std::string str = "OL";
++        for (int c = 0; c < 2; ++c)
++        {
++            for (auto x : orderLog.waste[c]) str += " " + std::to_string(x);
++            for (auto x : orderLog.cuts[c]) str += " " + std::to_string(x);
++            for (auto x : orderLog.tried[c]) str += " " + std::to_string(x);
++            for (auto x : orderLog.fails[c]) str += " " + std::to_string(x);
++        }
++        sync_cout << "info string " << str << sync_endl;
++        if (orderLog.f) std::fflush(orderLog.f);
++    }
++
+     // In rare cases, output_pv() may change the ponder move through syzygy_extend_pv()
+     std::string ponder;
+     if (bestThread->rootMoves[0].pv.size() > 1)
+@@ -707,6 +740,14 @@
+     Value       alpha   = std::max(average - delta, -VALUE_INFINITE);
+     Value       beta    = std::min(average + delta, VALUE_INFINITE);
+ 
++    // Good-enough search: the root is a cut node that only has to reach ProofBeta
++    if (Eval::ProofBeta != 30000)
++    {
++        search<Root>(rootPos, ss, Value(Eval::ProofBeta - 1), Value(Eval::ProofBeta), rootDepth, false);
++        std::stable_sort(rootMoves.begin() + pvIdx, rootMoves.begin() + pvLast);
++        return;
++    }
++
+     // Start with a small aspiration window and, in the case of a fail
+     // high/low, enlarge the window progressively.
+     int failedHighCnt = 0;
+@@ -1243,6 +1284,15 @@
+     int moveCount = 0;
+     int trapCount = 0;  // experimental, see Eval::TrapPenalty
+ 
++    const u64 olNodes0 = nodes;
++    u64       olWaste0[2][3];
++    std::memcpy(olWaste0, orderLog.waste, sizeof(olWaste0));
++    const int  olCat = excludedMove ? 2 : ttData.move ? 1 : 0;
++    const int  olSide = ss->ply & 1;
++    int        olRank = 0;
++    const bool olSample = orderLog.f && !PvNode && (u64(nodes) * 0x9E3779B97F4A7C15ULL >> 60) == 0;
++    const u32  olId = olSample ? ++orderLog.id : 0;
++
+     // Step 14. Loop through all legal moves until no moves remain
+     // or a beta cutoff occurs.
+     while ((move = mp.next_move()) != Move::none())
+@@ -1258,6 +1308,9 @@
+         if (rootNode && !std::count(rootMoves.begin() + pvIdx, rootMoves.begin() + pvLast, move))
+             continue;
+ 
++        const u64 olMove0 = nodes;
++        u64       olWasteM[2][3];
++        std::memcpy(olWasteM, orderLog.waste, sizeof(olWasteM));
+         ss->moveCount = ++moveCount;
+ 
+         if (rootNode && is_mainthread() && nodes > NODES_LIMIT_OUTPUT)
+@@ -1564,6 +1617,28 @@
+ 
+         assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
+ 
++        ++olRank;
++        if (olSample)
++        {
++            OrderRow row{olId, u32(nodes - olMove0), ss->statScore, (unsigned char) (depth), (unsigned char) (olCat), (unsigned char) (std::min(olRank, 255)),
++                         (unsigned char) (capture + 2 * givesCheck + 4 * (move == ttData.move) + 8 * (value >= beta) + 16 * cutNode)};
++            std::fwrite(&row, sizeof(row), 1, orderLog.f);
++        }
++        if (!rootNode && !PvNode && value >= beta)
++        {
++            const int c = olCat == 1 && move == ttData.move ? 3 : olCat;
++            orderLog.cuts[olSide][c]++;
++            orderLog.tried[olSide][c] += olRank;
++            if (olRank > 1)
++            {
++                // Everything before this move was wasted; keep only the waste inside the cutoff move itself
++                for (int a = 0; a < 2; ++a)
++                    for (int b = 0; b < 3; ++b)
++                        orderLog.waste[a][b] = olWaste0[a][b] + orderLog.waste[a][b] - olWasteM[a][b];
++                orderLog.waste[olSide][olCat] += olMove0 - olNodes0;
++            }
++        }
++
+         // Step 22. Check for a new best move
+         // If a stop occurred, the value of the search cannot be trusted,
+         // and we return immediately without updating the best move,
+@@ -1638,6 +1713,9 @@
+             (capture ? capturesSearched : quietsSearched).push_back(move);
+     }
+ 
++    if (!rootNode && !PvNode && moveCount && !bestMove)
++        orderLog.fails[olSide][olCat]++;
++
+     // Step 23. Check for mate and stalemate, otherwise update best move and history stats
+ 
+     assert(moveCount || !ss->inCheck || excludedMove || !MoveList<ALL>(pos).size());

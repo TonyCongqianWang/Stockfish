@@ -2,7 +2,7 @@
 budget per move); the defender is stronger. Score is from our POV (1 / 0.5 / 0)."""
 import json, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 
 US_NODES = (150, 800)        # simulated time pressure
 OPP_NODES = (8000, 16000)
@@ -16,7 +16,7 @@ def play(fen, first, seed, us_nodes):
         board.push_uci(first)
         streak_win = streak_loss = streak_draw = 0
         for ply in range(MAX_PLIES):
-            o = board.outcome(claim_draw=True)
+            o = outcome(board)
             if o:
                 return 0.5 if o.winner is None else float(o.winner == us)
             if board.turn == us:

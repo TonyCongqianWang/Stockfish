@@ -3,7 +3,7 @@ argv: out.json nodesA nodesB first_opening n_openings policy [policy ...]   poli
 Results are appended in blocks, so a run can be inspected at any time."""
 import json, math, os, random, sys, chess, chess.engine, numpy as np
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome, bare_king_win
 Lim = chess.engine.Limit; INFO = chess.engine.INFO_SCORE; W = {}
 def game(fen, pol, white, na, nb, seed):
     for k in ("A:" + pol, "base"):   # separate process even when pol is "base": sharing one would share the hash
@@ -12,8 +12,10 @@ def game(fen, pol, white, na, nb, seed):
             if "=" in k: W[k].configure({a: int(v) for a, v in (x.split("=") for x in k[2:].split("+"))})
     A, B = W["A:" + pol], W["base"]; r = random.Random(seed); b = chess.Board(fen); hi = lo = dr = 0; gid = object()
     for ply in range(300):
-        o = b.outcome(claim_draw=True)
+        o = outcome(b)
         if o: return 0.5 if o.winner is None else float(o.winner == white)
+        if bare_king_win(b, white): return 1.0
+        if bare_king_win(b, not white): return 0.0
         me = b.turn == white; n = na if me else nb
         x = (A if me else B).play(b, Lim(nodes=int(n * r.uniform(.8, 1.2))), info=INFO, game=gid)
         s = cp(x.info["score"], white) if "score" in x.info else 0

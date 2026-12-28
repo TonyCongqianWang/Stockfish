@@ -1,7 +1,7 @@
 """Value of extra thinking: expected-score gain of a 4x longer search, at self-play positions. argv: first n_games out"""
 import json, random, statistics as st, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 Lim = chess.engine.Limit; LO, HI, REF = 5000, 20000, 300000
 V = {1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 0}; O = json.load(open("openings.json"))
 def srch(e, b, n, g):
@@ -15,7 +15,7 @@ def run(a):
     seed = a; r = random.Random(seed); G, E = open_engine(hash_mb=16), open_engine(hash_mb=64); b = chess.Board(O[seed % len(O)]); g = object(); prev = {}; out = []
     try:
         for ply in range(160):
-            if b.is_game_over(claim_draw=True): break
+            if outcome(b): break
             mv, s, m, w = srch(G, b, LO, g)          # in-game search, warm hash, like real play
             if not s: break
             if r.random() < .3 and b.legal_moves.count() > 1 and abs(s[-1]) < 900:

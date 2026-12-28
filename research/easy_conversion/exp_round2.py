@@ -3,7 +3,7 @@ a cheap verification search of the stable move; (B) in-search TrapPenalty (engin
 Same playout setup as exp_stability_play.py."""
 import json, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 
 US, OPP = (2000, 5000), (6000, 12000)
 GATE, MARGIN, MAX_PLIES = 250, 30, 200
@@ -56,7 +56,7 @@ def play(args):
     try:
         board = chess.Board(fen); us = board.turn; s = 0; sw = sl = sd = 0
         for ply in range(MAX_PLIES):
-            o = board.outcome(claim_draw=True)
+            o = outcome(board)
             if o: return fen, policy, (0.5 if o.winner is None else float(o.winner == us)), stats
             if board.turn == us:
                 mv = choose(policy, a, board, rng.randint(*US), stats); stats["moves"] += 1

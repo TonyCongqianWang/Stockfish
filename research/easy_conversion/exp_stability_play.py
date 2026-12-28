@@ -2,7 +2,7 @@
 >= GATE, then plays the top line or the most stable line within MARGIN. Same node budget."""
 import json, random, sys, chess, chess.engine
 from multiprocessing import Pool
-from common import open_engine, cp
+from common import open_engine, cp, outcome
 from exp_stability_cost import lines
 
 US, OPP = (2000, 5000), (6000, 12000)
@@ -29,7 +29,7 @@ def play(args):
         board = chess.Board(fen); us = board.turn; s = 0; last = ev0
         sw = sl = sd = 0; mpv_moves = our_moves = 0
         for ply in range(MAX_PLIES):
-            o = board.outcome(claim_draw=True)
+            o = outcome(board)
             if o: return fen, policy, (0.5 if o.winner is None else float(o.winner == us)), mpv_moves, our_moves
             if board.turn == us:
                 mv, last, used = pick(a, board, rng.randint(*US), k, rule, last >= GATE)
