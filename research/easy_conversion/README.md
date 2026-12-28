@@ -565,3 +565,5 @@ Quick check of suspicious TT moves, 4000 games each: `TsP=200` -1.3 [-6.8, +4.1]
 After removing eval, material and the 1M-node score, two games at the same budget still correlate 0.18 [0.13, 0.24], but a 5k game and a 10k game only
 0.07 [0.02, 0.13]. So the 0.46 ceiling above overstates what is learnable: well over half of the unexplained part is specific to the budget (repeated lines or
 mistakes). Part of the drop may come from the higher score at 10k, which leaves less variation. A small persistent part remains, bounded away from zero.
+`OpLmr=2048+OpAbs=200`, last 3000: -0.1 [-6.3, +6.1]; new games only (6000) +0.5 +- 4.5; all 10000: +1.7 +- 3.4. Dropped, like the one-ply version.
+`TsP=300+TsRed=2`, extension on openings 3500-4999: +2.0 [-4.4, +8.4], 3000 games.
