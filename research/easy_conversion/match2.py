@@ -6,11 +6,11 @@ from multiprocessing import Pool
 from common import open_engine, cp
 Lim = chess.engine.Limit; INFO = chess.engine.INFO_SCORE; W = {}
 def game(fen, pol, white, na, nb, seed):
-    for k in (pol, "base"):
+    for k in ("A:" + pol, "base"):   # separate process even when pol is "base": sharing one would share the hash
         if k not in W:
             W[k] = open_engine(wdl=False)
-            if "=" in k: W[k].configure({a: int(v) for a, v in (x.split("=") for x in k.split("+"))})
-    A, B = W[pol], W["base"]; r = random.Random(seed); b = chess.Board(fen); hi = lo = dr = 0; gid = object()
+            if "=" in k: W[k].configure({a: int(v) for a, v in (x.split("=") for x in k[2:].split("+"))})
+    A, B = W["A:" + pol], W["base"]; r = random.Random(seed); b = chess.Board(fen); hi = lo = dr = 0; gid = object()
     for ply in range(300):
         o = b.outcome(claim_draw=True)
         if o: return 0.5 if o.winner is None else float(o.winner == white)

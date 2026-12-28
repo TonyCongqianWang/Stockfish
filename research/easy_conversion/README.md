@@ -378,3 +378,8 @@ the 95% CI of that run alone excludes zero.
 **Final run** (`final_rhred.json`, 12000 games): RhRed 50 +1.0 [-2.8, +4.8]. It fails the criterion fixed in advance, so it is not
 a lead. Remaining gap: these variants were only tested at equal budgets. `exp_convert.py` tests conversion directly: the side
 ahead by 1.2-2.5 pawns plays the variant with 20k nodes against base with 60k, paired with base on the same positions.
+
+**Invalid control, being rerun.** The first conversion run showed all three variants losing 17-20 points to base. That was a bug:
+for policy `base`, `match2.game` gave both sides the same engine process, so the 20k leader reused the hash table of the 60k
+defender. Fixed; the invalid games are kept in `convert_invalid_control.json`. The variants' own games were not affected, nor
+were the earlier `match2.py` runs, which never played policy `base`.

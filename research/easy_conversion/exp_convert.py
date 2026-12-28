@@ -27,8 +27,11 @@ if __name__ == "__main__":
         random.Random(0).shuffle(o); json.dump(o, open(sys.argv[3], "w"), indent=0); print(len(o), "positions")
     else:
         P = json.load(open(sys.argv[3])); nl, nd = int(sys.argv[4]), int(sys.argv[5]); V = ["base"] + sys.argv[6:]; d = {v: [None] * len(P) for v in V}
+        try: old = json.load(open(sys.argv[2]))      # reuse finished variants
+        except FileNotFoundError: old = {}
+        d.update({v: old[v] for v in V if v in old})
         with Pool(4) as p:
-            for v, i, r in p.imap_unordered(one, [(i, f, s, v, nl, nd) for i, (f, s) in enumerate(P) for v in V]): d[v][i] = r
+            for v, i, r in p.imap_unordered(one, [(i, f, s, v, nl, nd) for i, (f, s) in enumerate(P) for v in V if v not in old]): d[v][i] = r
         json.dump(d, open(sys.argv[2], "w")); b = np.array(d["base"]); print(f"leader {nl} vs defender {nd}, {len(P)} positions; base leader score {b.mean():.3f}")
         for v in V[1:]:
             x = np.array(d[v]) - b; se = x.std(ddof=1) / len(x)**.5; print(f"  {v:22s} change in leader's score {x.mean():+.4f} [{x.mean()-1.96*se:+.4f}, {x.mean()+1.96*se:+.4f}]")
