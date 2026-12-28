@@ -15,7 +15,9 @@ def openness(cpv, board):
     v = max(-3000, min(3000, cpv)) * a / 100; W, L = 1 / (1 + math.exp((a - v) / b)), 1 / (1 + math.exp((a + v) / b)); return W * (1 - W) + L * (1 - L)
 # measured value of time ~ open/(open+.03) (value_time_results.txt); with diminishing returns, spend ~ value^0.6
 def spend(v, bd, k): o = openness(v, bd); return max(.25, k * 1.9 * (o / (o + .03)) ** .6)
-BRULE = {"open": lambda v, bd: spend(v, bd, 1.0), "open_strong": lambda v, bd: spend(v, bd, 1.4), "front1.5": lambda v, bd: 1.5}
+BRULE = {"open": lambda v, bd: spend(v, bd, 1.0), "open_strong": lambda v, bd: spend(v, bd, 1.4), "front1.5": lambda v, bd: 1.5,
+         # play fast in one situation only: where does speed cost points?
+         "fast_winning": lambda v, bd: .3 if v >= 230 else 1.0, "fast_equal": lambda v, bd: .3 if abs(v) <= 6 else 1.0, "fast_losing": lambda v, bd: .3 if v <= -230 else 1.0}
 RULE = {"flat": lambda v: 1.0, "slope": lambda v: .4 + .8 * slope(v), "cut200": lambda v: 1.15 if abs(v) < 200 else .5, "reverse": lambda v: .7 if abs(v) < 200 else 1.5}
 def game(fen, rule, white, bank, inc, seed):
     while len(W) < 2: W.append(open_engine(wdl=False))

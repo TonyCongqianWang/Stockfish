@@ -350,4 +350,9 @@ same WDL curve that defines "open", so it needs confirmation in games.
 
 The earlier score-level rules had no effect, possibly because cheap positions come late, when saved time can no longer be
 used. `match_tm.py` therefore gets rules that spend ahead (`open`, `open_strong`: spend ~ value^0.6 with value from
-`win_rate_params`) and an untargeted control (`front1.5`). Match running on fresh openings.
+`win_rate_params`) and an untargeted control (`front1.5`). 
+
+Result (`lead_E.json`, 2000 games each, fresh openings): `open` -29 [-39, -20], `open_strong` -57 [-67, -48],
+`front1.5` 0 [-10, +10]. **The lead is refuted.** The one-move value measurement is misleading: a slip at a decided score looks
+free on the saturated WDL curve, but slips accumulate over a game. Follow-up: play fast (0.3x nodes) in a single situation
+(clearly winning / dead equal / clearly losing) to locate the cost.
