@@ -1,8 +1,8 @@
 diff --git a/src/search.cpp b/src/search.cpp
-index 8580aa3..afe0ab9 100644
+index 8580aa3..eaefb24 100644
 --- a/src/search.cpp
 +++ b/src/search.cpp
-@@ -828,6 +828,15 @@ void Search::Worker::clear() {
+@@ -828,6 +828,18 @@ void Search::Worker::clear() {
  }
  
  
@@ -14,11 +14,14 @@ index 8580aa3..afe0ab9 100644
 +int nmpK = -99, blendK = 99, blendW = 512, iirK = 99, pcK = 99, lmrK = -99, lmrR = 1024;
 +TUNE(SetRange(-200, 200), nmpK, blendK, iirK, pcK, lmrK);
 +TUNE(SetRange(-4096, 4096), blendW, lmrR);
++// Round 3: margins that grow with the depth gap (depth - ttDepth)
++int spA = 404, spB = 0, spK = 4, loA = 0, loB = 0, loK = -99;
++TUNE(SetRange(-2000, 2000), spA, spB, spK, loA, loB, loK);
 +
  // Main search function for both PV and non-PV nodes
  template<NodeType nodeType>
  Value Search::Worker::search(
-@@ -948,6 +957,8 @@ Value Search::Worker::search(
+@@ -948,6 +960,8 @@ Value Search::Worker::search(
          ss->staticEval       = to_corrected_static_eval(unadjustedStaticEval, correctionValue);
          // ttValue can be used as a better position evaluation
          eval = supports_eval_adjustment(ttData, ss->staticEval) ? ttData.value : ss->staticEval;
@@ -27,7 +30,7 @@ index 8580aa3..afe0ab9 100644
  
          // Static evaluation is saved as it was before adjustment by correction history
          if (!ttHit)
-@@ -1103,7 +1114,9 @@ Value Search::Worker::search(
+@@ -1103,7 +1117,9 @@ Value Search::Worker::search(
  
      // Step 9. Futility pruning: child node
      // The depth condition is important for mate finding. It should NOT be tuned.
@@ -38,7 +41,7 @@ index 8580aa3..afe0ab9 100644
          && !is_loss(beta) && !is_win(eval))
      {
          Value futilityMult = std::min(45 + depth * 4, 87);
-@@ -1113,6 +1126,10 @@ Value Search::Worker::search(
+@@ -1113,6 +1129,10 @@ Value Search::Worker::search(
                               - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
                               + std::abs(correctionValue) / 187260;
  
@@ -49,7 +52,7 @@ index 8580aa3..afe0ab9 100644
          if (eval - futilityMargin >= beta)
              return (702 * beta + 322 * eval) / 1024;
      }
-@@ -1120,6 +1137,8 @@ Value Search::Worker::search(
+@@ -1120,6 +1140,8 @@ Value Search::Worker::search(
      // Step 10. Null move search with verification search
      if (cutNode
          && ss->staticEval + 50 * ss->priorNMPFailHigh >= beta - 14 * depth - 46 * improving + 368
@@ -58,7 +61,7 @@ index 8580aa3..afe0ab9 100644
          && !excludedMove && pos.non_pawn_material(us) && ss->ply >= nmpMinPly && beta >= -2028)
      {
          assert((ss - 1)->currentMove != Move::null());
-@@ -1172,7 +1191,7 @@ Value Search::Worker::search(
+@@ -1172,7 +1194,7 @@ Value Search::Worker::search(
      // Step 11. Internal iterative reductions
      // At sufficient depth, reduce depth for PV/Cut nodes without a TTMove.
      // (*Scaler) Making IIR more aggressive scales poorly.
@@ -67,7 +70,7 @@ index 8580aa3..afe0ab9 100644
          depth--;
  
      // Step 12. ProbCut
-@@ -1180,7 +1199,7 @@ Value Search::Worker::search(
+@@ -1180,7 +1202,7 @@ Value Search::Worker::search(
      // returns a value much above beta, we can (almost) safely prune the previous move.
      probCutBeta = beta + 242 - 66 * improving;
      if (depth >= 3 && beta != VALUE_INFINITE && !is_decisive(beta)
@@ -76,7 +79,27 @@ index 8580aa3..afe0ab9 100644
      {
          assert(probCutBeta < VALUE_INFINITE && probCutBeta > beta);
  
-@@ -1239,6 +1258,12 @@ moves_loop:  // When in check, search starts here
+@@ -1222,11 +1244,17 @@ Value Search::Worker::search(
+ moves_loop:  // When in check, search starts here
+ 
+     // Step 13. A small ProbCut idea
+-    probCutBeta = beta + 404;
+-    if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
++    probCutBeta = beta + spA + spB * std::clamp(depth - ttData.depth, 0, 32);
++    if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - spK && ttData.value >= probCutBeta
+         && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value) && !seekMate)
+         return probCutBeta;
+ 
++    // Mirror image: a nearly deep enough upper bound far below alpha at an expected ALL node
++    if (allNode && !excludedMove && (ttData.bound & BOUND_UPPER) && ttData.depth >= depth - loK
++        && is_valid(ttData.value) && !is_decisive(ttData.value) && !is_decisive(alpha) && !seekMate
++        && ttData.value <= alpha - loA - loB * std::clamp(depth - ttData.depth, 0, 32))
++        return (alpha + ttData.value) / 2;
++
+     const PieceToHistory* contHist[] = {
+       (ss - 1)->continuationHistory, (ss - 2)->continuationHistory, (ss - 3)->continuationHistory,
+       (ss - 4)->continuationHistory, (ss - 5)->continuationHistory, (ss - 6)->continuationHistory};
+@@ -1239,6 +1267,12 @@ moves_loop:  // When in check, search starts here
  
      int moveCount = 0;
  
@@ -89,7 +112,7 @@ index 8580aa3..afe0ab9 100644
      // Step 14. Loop through all legal moves until no moves remain
      // or a beta cutoff occurs.
      while ((move = mp.next_move()) != Move::none())
-@@ -1302,7 +1327,7 @@ moves_loop:  // When in check, search starts here
+@@ -1302,7 +1336,7 @@ moves_loop:  // When in check, search starts here
                  // Futility pruning for captures
                  if (!givesCheck && lmrDepth < 8)
                  {
@@ -98,7 +121,7 @@ index 8580aa3..afe0ab9 100644
                                          + PieceValue[capturedPiece] + 117 * captHist / 1024;
  
                      if (futilityValue <= alpha)
-@@ -1333,7 +1358,7 @@ moves_loop:  // When in check, search starts here
+@@ -1333,7 +1367,7 @@ moves_loop:  // When in check, search starts here
                  lmrDepth += lmr_history(history, depth);
  
                  Value futilityValue =
@@ -107,7 +130,7 @@ index 8580aa3..afe0ab9 100644
  
                  // Futility pruning: parent node
                  // (*Scaler): Generally, more frequent futility pruning scales well
-@@ -1445,6 +1470,10 @@ moves_loop:  // When in check, search starts here
+@@ -1445,6 +1479,10 @@ moves_loop:  // When in check, search starts here
              r += 696;
  
              r -= moveCount * 70;
