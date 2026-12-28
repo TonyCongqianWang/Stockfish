@@ -532,3 +532,6 @@ Where the pre-cutoff nodes go (`analyse_order.py`, `order_results.txt`, 80 searc
 fails low, the full search is skipped. `TsP` = risk threshold in permille; `TsP=1` checks every TT move (control for targeting).
 
 `RfCut=60`, extension on openings 2000-3499: -4.5 [-10.5, +1.5], 3000 games; pooled 7000 games -2.4 [-6.3, +1.6].
+`RfCut=60`, last 3000: -2.7 [-8.8, +3.5]; **all 10000: -2.5 [-5.8, +0.8]**.
+`OpLmr=1024+OpAbs=200`, last 3000: -0.6 [-6.5, +5.4]; new games only (6000) +0.3 [-3.9, +4.5]; **all 10000: +1.8 [-1.4, +5.1]**.
+`OpLmr=2048+OpAbs=200`, screening on the same openings 0-1999: +3.4 [-1.8, +8.6]; extended on openings 2000-4999.
