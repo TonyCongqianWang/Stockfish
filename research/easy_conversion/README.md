@@ -535,3 +535,11 @@ fails low, the full search is skipped. `TsP` = risk threshold in permille; `TsP=
 `RfCut=60`, last 3000: -2.7 [-8.8, +3.5]; **all 10000: -2.5 [-5.8, +0.8]**.
 `OpLmr=1024+OpAbs=200`, last 3000: -0.6 [-6.5, +5.4]; new games only (6000) +0.3 [-3.9, +4.5]; **all 10000: +1.8 [-1.4, +5.1]**.
 `OpLmr=2048+OpAbs=200`, screening on the same openings 0-1999: +3.4 [-1.8, +8.6]; extended on openings 2000-4999.
+
+### Test 2 result (`proof_results.txt`)
+
+1504 positions at +2.5 to +5.5, leader 5k vs defender 60k nodes, 2 games each, mean leader score 0.721. On top of eval, material and
+pawns (out-of-sample R2 0.19), the cost of proving +3.5 adds -0.001 [-0.006, +0.003]; +2.5 adds +0.006 [-0.002, +0.014]; ordering
+waste and rank +0.006 [-0.004, +0.015]. "All features" reaches +0.012 [+0.002, +0.023] with boosted trees but -0.005 with a linear
+model, so it is not trusted. **A cheap proof does not mean an easier win.** The two games per position correlate at 0.30, so much of the
+real difference between positions is still unexplained; `exp_deep.py` checks whether a deeper search explains it.
