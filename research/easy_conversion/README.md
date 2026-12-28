@@ -449,3 +449,10 @@ at 30% of nodes (2308 of 7628) instead of 2%. Bench node counts are only a rough
 
 `convert3_*.json`: conversion test (20k vs 60k nodes) of the two winning-only variants on the 2800 `convert2` positions, reusing the
 base games as control (24 of 24 replayed control games were identical). Run in progress; the files hold only the control until it ends.
+
+Round 2 results so far (40k nodes):
+
+| variant | games | Elo |
+|---|---|---|
+| `OpPlain=200`, extension on openings 2000-3499 | 3000 | +0.6 [-5.5, +6.7] |
+| `OpDepth=6+OpEval=-3000+OpMaxEval=0` two passes where eval < beta | 4000 | -2.7 [-7.9, +2.5] |
