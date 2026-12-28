@@ -3,6 +3,28 @@
 **Question.** When Stockfish is clearly better, can it give up a few centipawns of objective
 eval to pick lines that are easier to convert under time pressure?
 
+## Final conclusion (all experiments)
+
+**No tested search or eval tweak is a confirmed improvement**, in equal-budget play or in converting an advantage with less time.
+Confidence intervals are 95%; sections below have details.
+
+| idea | outcome |
+|---|---|
+| difficulty / risk propagated through node scores | harmful: -27 and -101 Elo (`RhLambda`), -9 and -12 (`RiskAversion`) |
+| time by score level | harmful when strong (-29, -57 Elo), no gain when mild |
+| MultiPV + stable or "easy" move choice | costs more than it gains |
+| refutation history steering reductions (`RhRed` 50) | +1.0 Elo [-2.8, +4.8], 12000 games |
+| `ConvertSimplify` 1, leader 20k vs defender 60k nodes | first run +1.9 points, replication +0.3 [-1.1, +1.7], 2800 positions |
+| `TrapPenalty` 8 | -1.0 Elo [-7.6, +5.7]; conversion -1.1 points [-3.2, +1.0] |
+
+What holds up: refuted shallow decisions are predictable from position structure in unseen positions, but weakly (R2 0.16 -> 0.18).
+Scores should not carry difficulty. One-move measures of "cheap" positions mislead: errors accumulate over a game.
+
+Limits: 10k-60k nodes per move, node budgets instead of clocks, one thread. Gains below about 4 Elo or 1.5 conversion
+points cannot be excluded. Not tested: training the net on low-node games.
+
+## First pilot (kept as written then)
+
 **Short answer from the pilot.** Not with the simple approaches tried here. The results:
 
 1. Choosing one "easier" move at the root, among moves within 40–60 cp, had **no measurable
@@ -395,3 +417,6 @@ scores 0.657):
 
 ConvertSimplify is repeated alone on 2800 new positions (`convert2_*.json`). Criterion fixed in advance: the 95% CI of the new
 positions alone must exclude zero.
+
+**Replication** (`convert2_a.json`, `convert2_b.json`, 2800 new positions): ConvertSimplify 1 changes the leader's score by
++0.003 [-0.011, +0.017]. It fails the criterion fixed in advance; the first +0.019 was mostly luck. Experiments stop here.
