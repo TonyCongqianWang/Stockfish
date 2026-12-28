@@ -1,0 +1,69 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3..97f32bd 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -828,6 +828,11 @@ void Search::Worker::clear() {
+ }
+ 
+ 
++// TT-depth experiment knobs; defaults reproduce master
++int fpRaiseMul = 1024, fpRaiseK = 99, fpRaiseMinD = 0, fpDepthC = 0, fpLowK = -99, fpQuietK = -99, ppK = -99;
++TUNE(SetRange(0, 2048), fpRaiseMul);
++TUNE(SetRange(-200, 200), fpRaiseK, fpRaiseMinD, fpDepthC, fpLowK, fpQuietK, ppK);
++
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -1103,7 +1108,9 @@ Value Search::Worker::search(
+ 
+     // Step 9. Futility pruning: child node
+     // The depth condition is important for mate finding. It should NOT be tuned.
+-    if (!ss->ttPv && depth < (seekMate ? 6 : 19) && eval >= beta && (!ttData.move || ttCapture)
++    if (!ss->ttPv && depth < (seekMate ? 6 : 19) && eval >= beta
++        && (!ttData.move || ttCapture || (eval > ss->staticEval && ttData.depth >= depth - fpQuietK))
++        && !(eval < ss->staticEval && ttData.depth >= depth - fpLowK)
+         && !is_loss(beta) && !is_win(eval))
+     {
+         Value futilityMult = std::min(45 + depth * 4, 87);
+@@ -1113,6 +1120,10 @@ Value Search::Worker::search(
+                              - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
+                              + std::abs(correctionValue) / 187260;
+ 
++        if (eval > ss->staticEval && depth >= fpRaiseMinD && ttData.depth >= depth - fpRaiseK)
++            futilityMargin = futilityMargin * fpRaiseMul / 1024
++                           - fpDepthC * std::max(0, ttData.depth - depth + fpRaiseK);
++
+         if (eval - futilityMargin >= beta)
+             return (702 * beta + 322 * eval) / 1024;
+     }
+@@ -1239,6 +1250,12 @@ moves_loop:  // When in check, search starts here
+ 
+     int moveCount = 0;
+ 
++    // Static eval used by parent-node futility: capped by a deep enough upper bound
++    const Value futilityEval = !ss->inCheck && !excludedMove && is_valid(ttData.value)
++                                   && (ttData.bound & BOUND_UPPER) && ttData.value < ss->staticEval
++                                   && !is_decisive(ttData.value) && ttData.depth >= depth - ppK
++                               ? ttData.value : ss->staticEval;
++
+     // Step 14. Loop through all legal moves until no moves remain
+     // or a beta cutoff occurs.
+     while ((move = mp.next_move()) != Move::none())
+@@ -1302,7 +1319,7 @@ moves_loop:  // When in check, search starts here
+                 // Futility pruning for captures
+                 if (!givesCheck && lmrDepth < 8)
+                 {
+-                    Value futilityValue = ss->staticEval + 234 + 238 * lmrDepth
++                    Value futilityValue = futilityEval + 234 + 238 * lmrDepth
+                                         + PieceValue[capturedPiece] + 117 * captHist / 1024;
+ 
+                     if (futilityValue <= alpha)
+@@ -1333,7 +1350,7 @@ moves_loop:  // When in check, search starts here
+                 lmrDepth += lmr_history(history, depth);
+ 
+                 Value futilityValue =
+-                  ss->staticEval + 112 * lmrDepth + 86 * (ss->staticEval > alpha) + 152;
++                  futilityEval + 112 * lmrDepth + 86 * (futilityEval > alpha) + 152;
+ 
+                 // Futility pruning: parent node
+                 // (*Scaler): Generally, more frequent futility pruning scales well
