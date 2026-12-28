@@ -25,7 +25,7 @@ Confidence intervals are 95%; sections below have details.
 What holds up: refuted shallow decisions are predictable from position structure in unseen positions, but weakly (R2 0.16 -> 0.18).
 About 14% of nodes go to TT moves that then fail; which ones fail is partly predictable (AUC 0.76), but acting on it gained nothing.
 Difficulty not explained by eval, material or a 1M-node search is mostly specific to the node budget; the persistent part is small (correlation 0.07 [0.02, 0.13]).
-Screening winners shrank on new openings every time, so only extension results count.
+The three best screening results (+4.2, +3.5, +3.4) all fell to between 0.0 and +0.5 on new openings, so only extension results count.
 Scores should not carry difficulty. One-move measures of "cheap" positions mislead: errors accumulate over a game.
 
 Limits: 10k-60k nodes per move, node budgets instead of clocks, one thread. Gains below about 4 Elo or 1.5 conversion
@@ -588,3 +588,4 @@ mistakes). Part of the drop may come from the higher score at 10k, which leaves 
 | `TsP=300` | -1.0 [-6.3, +4.4] | | |
 | `TsP=200+TsRed=2` | +0.3 [-5.1, +5.7] | -4.1 +- 4.5 | -2.3 +- 3.4 |
 | `TsP=300+TsRed=2` | +3.5 [-2.2, +9.1] | 0.0 +- 4.5 | +1.4 +- 3.5 |
+| `TsP=400+TsRed=2` | -4.3 [-9.8, +1.1] | | |
