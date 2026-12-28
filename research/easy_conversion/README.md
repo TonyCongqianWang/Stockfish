@@ -470,3 +470,12 @@ Rule: a variant that screens above -1 Elo is extended to 10000 games on openings
 Conversion test (`convert3_*.json`, 2800 positions, 20k vs 60k nodes, change in leader's score):
 `OpDepth=6+OpAccept=1+OpAbs=200` -0.014 [-0.028, 0.000]; `OpPlain=200+OpAbs=200` -0.005 [-0.019, +0.009]. No sign of cheaper wins.
 `convert4_*.json`: the same for `RfCut=30` and `OpLmr=1024+OpAbs=200`; only the control until that run ends.
+
+## Handicapped second pass: finding the simpler win
+
+Idea: once a win is found, search again with the *leader* limited to its first few moves per node (`HcMoves`) and the defender at
+full strength or deeper (`HcDef`). Weakening only the leader means a win that survives is real and reachable with obvious moves.
+The second pass would then prefer a root move that survives, even at a lower eval.
+
+Gate before building it (`exp_handicap.py`, `analyse_handicap.py`, `handicap.patch`): does the handicapped score predict conversion
+beyond eval, material and pawns? Outcomes are the mean of 4 games already played on each of the 2800 `convert2` positions.
