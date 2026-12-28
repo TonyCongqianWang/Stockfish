@@ -356,3 +356,16 @@ Result (`lead_E.json`, 2000 games each, fresh openings): `open` -29 [-39, -20], 
 `front1.5` 0 [-10, +10]. **The lead is refuted.** The one-move value measurement is misleading: a slip at a decided score looks
 free on the saturated WDL curve, but slips accumulate over a game. Follow-up: play fast (0.3x nodes) in a single situation
 (clearly winning / dead equal / clearly losing) to locate the cost.
+
+Result (`lead_F.json`, 1800 games each; every rule saves about 4% of all nodes):
+
+| fast (0.3x) only when | Elo [95% CI] |
+|---|---|
+| clearly winning (>= +2.3) | -8 [-18, +2] |
+| about 0.00 | -13 [-23, -2] |
+| clearly losing (<= -2.3) | -11 [-21, 0] |
+
+The three do not differ measurably. Speed is not free in any of them, and winning positions are not special. Time allocation by
+score level is closed as a lead. Last step: `confirm.json` retests the three search variants that came out mildly positive
+(TrapPenalty 8, ScBase 300, RhRed 50) on openings they have not seen, 4000 games each. Only this run counts as evidence, since
+the variants were picked for their first results.
