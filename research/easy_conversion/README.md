@@ -318,4 +318,14 @@ deeper: did the hash move hold, and how much was lost. 3.2M events, 120 position
 
 `leads.patch` adds options for both leads (A: `ScBase`/`ScCap`/`ScHist` shortcut margin; B: `RhLambda`, refutation
 history subtracted from node values). `match2.py` plays them from 3005 distinct openings
-(`gen_openings.py`). Matches are running.
+(`gen_openings.py`). Results at 10k nodes (lead_B.json, lead_A.json):
+
+| test | games | Elo vs base [95% CI] |
+|---|---|---|
+| RhLambda 30 / 100 (difficulty subtracted from node values) | 500 each | -27 [-47, -8] / -101 [-122, -81] |
+| ScCap 250 / + ScHist 180 / + ScBase 450 | 1600 each | +1 / +1 / +1 (each about +-10) |
+| ScBase 300 (untargeted control) | 1600 | +5 [-5, +16] |
+
+Putting difficulty into the *scores* hurts, more with a stronger dose. The better-informed shortcut shows no visible
+gain at this precision. Next: use the information to steer effort instead (`match_tm.py`: node bank spent
+by score level; `RhRed`: refutation history in reductions).
