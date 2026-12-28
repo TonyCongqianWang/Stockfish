@@ -329,3 +329,15 @@ history subtracted from node values). `match2.py` plays them from 3005 distinct 
 Putting difficulty into the *scores* hurts, more with a stronger dose. The better-informed shortcut shows no visible
 gain at this precision. Next: use the information to steer effort instead (`match_tm.py`: node bank spent
 by score level; `RhRed`: refutation history in reductions).
+
+**Steering effort instead of scores** (lead_C.json, lead_D.json):
+
+| test | games | Elo [95% CI] |
+|---|---|---|
+| node bank: even spending (control) | 1400 | -4 [-15, +8] |
+| node bank: more near +-1 pawn, less when decided (`slope` / `cut200`) | 1400 each | -4 [-15, +7] / -7 [-19, +4] |
+| node bank: reversed (used 6% fewer nodes) | 1400 | -21 [-32, -9] |
+| refutation history in reductions, `RhRed` 50 / 200 / -50 / -200 | 1000 each | +4 / -6 / -1 / -10 (+-13) |
+
+No gain from either. `exp_value_time.py` / `analyse_value_time.py` therefore measure directly, at self-play
+positions, how much expected score a 4x longer search gains and which signals predict it.

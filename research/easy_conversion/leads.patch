@@ -1,19 +1,20 @@
 --- a/src/engine.cpp
 +++ b/src/engine.cpp
-@@ -112,6 +112,10 @@
+@@ -112,6 +112,11 @@
            return std::nullopt;
        }));
  
 +    options.add("ScBase", Option(404, 0, 2000, [](const Option& o) { Eval::ScBase = int(o); return std::nullopt; }));
 +    options.add("ScCap", Option(0, 0, 1000, [](const Option& o) { Eval::ScCap = int(o); return std::nullopt; }));
 +    options.add("ScHist", Option(0, 0, 1000, [](const Option& o) { Eval::ScHist = int(o); return std::nullopt; }));
++    options.add("RhRed", Option(0, -2000, 2000, [](const Option& o) { Eval::RhRed = int(o); return std::nullopt; }));
 +    options.add("RhLambda", Option(0, 0, 1000, [](const Option& o) { Eval::RhLambda = int(o); return std::nullopt; }));
      options.add(  //
        "TrapPenalty", Option(0, 0, 200, [](const Option& o) {
            Eval::TrapPenalty = int(o);
 --- a/src/evaluate.cpp
 +++ b/src/evaluate.cpp
-@@ -38,6 +38,10 @@
+@@ -38,6 +38,11 @@
  // Applies material and rule50 scaling to the raw NNUE eval
  int Eval::ConvertSimplify = 0;
  int Eval::TrapPenalty     = 0;
@@ -21,12 +22,13 @@
 +int Eval::ScCap = 0;
 +int Eval::ScHist = 0;
 +int Eval::RhLambda = 0;
++int Eval::RhRed = 0;
  
  static Value scale_evaluation(Value nnue, const Position& pos) {
      int v = nnue;
 --- a/src/evaluate.h
 +++ b/src/evaluate.h
-@@ -55,6 +55,10 @@
+@@ -55,6 +55,11 @@
  // node, i.e. a reduced move that fails high at reduced depth but fails low at full depth.
  // 0 disables it.
  extern int TrapPenalty;
@@ -34,6 +36,7 @@
 +extern int ScCap;
 +extern int ScHist;
 +extern int RhLambda;
++extern int RhRed;
  
  }  // namespace Eval
  
@@ -89,7 +92,27 @@
      int trapCount = 0;  // experimental, see Eval::TrapPenalty
  
      // Step 14. Loop through all legal moves until no moves remain
-@@ -1571,6 +1591,9 @@
+@@ -1430,6 +1450,9 @@
+ 
+         u64 nodeCount = rootNode ? u64(nodes) : 0;
+ 
++        // Must be read before the move is made
++        const int rhDiff = Eval::RhRed ? refHist.get(int(movedPiece) * 64 + int(move.to_sq()), rhPrev(pos, (ss - 1)->currentMove), pos) : 0;
++
+         // Step 17. Make the move
+         do_move(pos, move, givesCheck, capture, *ss);
+ 
+@@ -1451,6 +1474,9 @@
+             r -= moveCount * 70;
+             r -= std::abs(correctionValue) / 25622;
+ 
++            if (Eval::RhRed)
++                r -= std::clamp(Eval::RhRed * rhDiff / 64, -1500, 1500);
++
+             // Increase reduction for cut nodes
+             if (cutNode)
+                 r += 4267 + 1031 * !ttData.move;
+@@ -1571,6 +1597,9 @@
          if (threads.stop.load(std::memory_order_relaxed))
              return VALUE_ZERO;
  
@@ -99,11 +122,11 @@
          if (rootNode)
          {
              RootMove& rm = *std::find(rootMoves.begin(), rootMoves.end(), move);
-@@ -1642,6 +1665,17 @@
+@@ -1642,6 +1671,17 @@
  
      assert(moveCount || !ss->inCheck || excludedMove || !MoveList<ALL>(pos).size());
  
-+    if (Eval::RhLambda && !rootNode && !excludedMove && moveCount)
++    if ((Eval::RhLambda || Eval::RhRed) && !rootNode && !excludedMove && moveCount)
 +    {
 +        const int pi = rhPrev(pos, (ss - 1)->currentMove);
 +        if (rfVal != VALUE_NONE && ttData.move && (ttData.bound & BOUND_LOWER) && ttData.value >= beta
