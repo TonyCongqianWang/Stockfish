@@ -17,7 +17,7 @@ P = {n: cv(c) for n, c in S.items()}
 def share(p, i, q=1/3): j = i[np.argsort(-p[i], kind="stable")]; return y[j[:int(len(j) * q)]].sum() / y[i].sum()
 print("\nshare of all the available gain found in the third of positions each model picks (random = 33%)")
 al = np.arange(len(y))
-for n, p in P.items(): print(f"  {n:26s} {100*share(p, al):3.0f}%  [%.0f, %.0f]" % tuple(100 * np.percentile([share(p, i) for i in bs], [2.5, 97.5])))
+for n, p in P.items(): print(f"  {n:26s} {100*share(p, al):3.0f}%%  [%.0f, %.0f]" % tuple(100 * np.percentile([share(p, i) for i in bs], [2.5, 97.5])))
 for a in ("time manager + level", "time manager + phase", "everything"): print(f"  {a} minus time manager: %+.0f points [%+.0f, %+.0f]" % (100*(share(P[a], al) - share(P["time manager's signals"], al)), *(100*np.percentile([share(P[a], i) - share(P["time manager's signals"], i) for i in bs], [2.5, 97.5]))))
 print("\ngain per move x1000 by signal (quintiles, low to high)")
 for k in ("abs", "score", "open", "material", "ply", "legal", "changes", "since_change", "drop_prev", "drop_in", "vol", "bm_capture", "check", "r50"):

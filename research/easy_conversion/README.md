@@ -341,3 +341,13 @@ by score level; `RhRed`: refutation history in reductions).
 
 No gain from either. `exp_value_time.py` / `analyse_value_time.py` therefore measure directly, at self-play
 positions, how much expected score a 4x longer search gains and which signals predict it.
+
+**Value of extra thinking** (`value_time_results.txt`, 13382 self-play positions, 5k vs 20k nodes, both moves judged by 300k
+searches): mean gain 0.0079 expected score per move. Share of the total gain found in the best third of positions:
+score level 68% [62, 75], phase 49%, simple versions of the time manager's own signals (best-move changes, falling
+score) 44% [38, 51], random 33%. Gain is near zero at |score| <= 6 cp and >= 232 cp. Caveat: gain is measured on the
+same WDL curve that defines "open", so it needs confirmation in games.
+
+The earlier score-level rules had no effect, possibly because cheap positions come late, when saved time can no longer be
+used. `match_tm.py` therefore gets rules that spend ahead (`open`, `open_strong`: spend ~ value^0.6 with value from
+`win_rate_params`) and an untargeted control (`front1.5`). Match running on fresh openings.
