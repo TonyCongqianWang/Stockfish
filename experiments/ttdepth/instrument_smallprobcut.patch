@@ -1,0 +1,45 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3..44c36a5 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -828,11 +828,13 @@ void Search::Worker::clear() {
+ }
+ 
+ 
++static bool gSkip=false, gProbing=false; static unsigned long long gCnt=0; static FILE* gF=nullptr;
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+   Position& pos, Stack* ss, Value alpha, Value beta, Depth depth, const bool cutNode) {
+ 
++    const bool skip13 = gSkip; gSkip = false;
+     constexpr bool PvNode   = nodeType != NonPV;
+     constexpr bool rootNode = nodeType == Root;
+     const bool     allNode  = !(PvNode || cutNode);
+@@ -1222,9 +1224,25 @@ Value Search::Worker::search(
+ moves_loop:  // When in check, search starts here
+ 
+     // Step 13. A small ProbCut idea
++    if (!gProbing && !PvNode && !excludedMove && (ttData.bound & BOUND_LOWER) && is_valid(ttData.value)
++        && !is_decisive(ttData.value) && !is_decisive(beta) && ttData.value >= beta + 20
++        && ttData.depth >= depth - 12 && ++gCnt % 10 == 0)
++    {
++        if (!gF) gF = fopen(getenv("FUTLOG"), "w");
++        const Value se = ss->staticEval; const bool hit = ss->ttHit, tp = ss->ttPv;
++        const int rpt = (ss - 1)->reduction; const auto n0 = u64(nodes);
++        gProbing = true; gSkip = true;
++        Value v = search<NonPV>(pos, ss, alpha, beta, depth, cutNode);
++        gProbing = false; gSkip = false;
++        (ss - 1)->reduction = rpt; ss->staticEval = se; ss->ttHit = hit; ss->ttPv = tp;
++        ss->moveCount = 0; ss->statScore = 0; (ss + 2)->cutoffCnt = 0;
++        if (!threads.stop)
++            fprintf(gF, "%d,%d,%d,%d,%d,%d,%d,%d\n", depth, int(ttData.depth), ttData.value - beta, int(cutNode),
++                    int(tp), int(ss->inCheck), v >= beta, int(u64(nodes) - n0));
++    }
+     probCutBeta = beta + 404;
+     if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
+-        && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value) && !seekMate)
++        && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value) && !seekMate && !skip13)
+         return probCutBeta;
+ 
+     const PieceToHistory* contHist[] = {
