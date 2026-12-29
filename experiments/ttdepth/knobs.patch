@@ -1,8 +1,8 @@
 diff --git a/src/search.cpp b/src/search.cpp
-index 8580aa3..3886d54 100644
+index 8580aa3..f73a9a0 100644
 --- a/src/search.cpp
 +++ b/src/search.cpp
-@@ -828,6 +828,20 @@ void Search::Worker::clear() {
+@@ -828,6 +828,26 @@ void Search::Worker::clear() {
  }
  
  
@@ -16,6 +16,12 @@ index 8580aa3..3886d54 100644
 +TUNE(SetRange(-4096, 4096), blendW, lmrR);
 +// Round 3: margins that grow with the depth gap (depth - ttDepth)
 +int spA = 404, spB = 0, spK = 4, loA = 0, loB = 0, loK = -99;
++// Generalised ttHit term of the child futility multiplier.
++// ttMode 0: master (!ttHit), 1: no searched TT value, 2: ttDepth < depth - ttGK,
++//        3: ttSlope/10 per ply of depth gap, capped at ttPen, 4: miss ttPen, eval-only hit ttPen/2
++int ttMode = 0, ttPen = 20, ttBase = 0, ttGK = 3, ttSlope = 25;
++TUNE(SetRange(0, 4), ttMode);
++TUNE(SetRange(-100, 100), ttPen, ttBase, ttGK, ttSlope);
 +int spCut = 0;  // 1: depth-gap margin only at cut nodes, master's rule elsewhere
 +TUNE(SetRange(0, 1), spCut);
 +TUNE(SetRange(-2000, 2000), spA, spB, spK, loA, loB, loK);
@@ -23,7 +29,7 @@ index 8580aa3..3886d54 100644
  // Main search function for both PV and non-PV nodes
  template<NodeType nodeType>
  Value Search::Worker::search(
-@@ -948,6 +962,8 @@ Value Search::Worker::search(
+@@ -948,6 +968,8 @@ Value Search::Worker::search(
          ss->staticEval       = to_corrected_static_eval(unadjustedStaticEval, correctionValue);
          // ttValue can be used as a better position evaluation
          eval = supports_eval_adjustment(ttData, ss->staticEval) ? ttData.value : ss->staticEval;
@@ -32,7 +38,7 @@ index 8580aa3..3886d54 100644
  
          // Static evaluation is saved as it was before adjustment by correction history
          if (!ttHit)
-@@ -1103,7 +1119,9 @@ Value Search::Worker::search(
+@@ -1103,16 +1125,28 @@ Value Search::Worker::search(
  
      // Step 9. Futility pruning: child node
      // The depth condition is important for mate finding. It should NOT be tuned.
@@ -43,7 +49,16 @@ index 8580aa3..3886d54 100644
          && !is_loss(beta) && !is_win(eval))
      {
          Value futilityMult = std::min(45 + depth * 4, 87);
-@@ -1113,6 +1131,10 @@ Value Search::Worker::search(
+-        futilityMult -= 20 * !ss->ttHit;
++        const bool noValue = !is_valid(ttData.value);
++        futilityMult += ttBase;
++        futilityMult -= ttMode == 0 ? ttPen * !ss->ttHit
++                      : ttMode == 1 ? ttPen * noValue
++                      : ttMode == 2 ? ttPen * (ttData.depth < depth - ttGK)
++                      : ttMode == 3 ? std::min(ttPen, ttSlope * std::max(depth - ttData.depth, 0) / 10)
++                                    : (ss->ttHit ? ttPen / 2 * noValue : ttPen);
+ 
+         Value futilityMargin = futilityMult * depth
                               - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
                               + std::abs(correctionValue) / 187260;
  
@@ -54,7 +69,7 @@ index 8580aa3..3886d54 100644
          if (eval - futilityMargin >= beta)
              return (702 * beta + 322 * eval) / 1024;
      }
-@@ -1120,6 +1142,8 @@ Value Search::Worker::search(
+@@ -1120,6 +1154,8 @@ Value Search::Worker::search(
      // Step 10. Null move search with verification search
      if (cutNode
          && ss->staticEval + 50 * ss->priorNMPFailHigh >= beta - 14 * depth - 46 * improving + 368
@@ -63,7 +78,7 @@ index 8580aa3..3886d54 100644
          && !excludedMove && pos.non_pawn_material(us) && ss->ply >= nmpMinPly && beta >= -2028)
      {
          assert((ss - 1)->currentMove != Move::null());
-@@ -1172,7 +1196,7 @@ Value Search::Worker::search(
+@@ -1172,7 +1208,7 @@ Value Search::Worker::search(
      // Step 11. Internal iterative reductions
      // At sufficient depth, reduce depth for PV/Cut nodes without a TTMove.
      // (*Scaler) Making IIR more aggressive scales poorly.
@@ -72,7 +87,7 @@ index 8580aa3..3886d54 100644
          depth--;
  
      // Step 12. ProbCut
-@@ -1180,7 +1204,7 @@ Value Search::Worker::search(
+@@ -1180,7 +1216,7 @@ Value Search::Worker::search(
      // returns a value much above beta, we can (almost) safely prune the previous move.
      probCutBeta = beta + 242 - 66 * improving;
      if (depth >= 3 && beta != VALUE_INFINITE && !is_decisive(beta)
@@ -81,7 +96,7 @@ index 8580aa3..3886d54 100644
      {
          assert(probCutBeta < VALUE_INFINITE && probCutBeta > beta);
  
-@@ -1222,11 +1246,18 @@ Value Search::Worker::search(
+@@ -1222,11 +1258,18 @@ Value Search::Worker::search(
  moves_loop:  // When in check, search starts here
  
      // Step 13. A small ProbCut idea
@@ -102,7 +117,7 @@ index 8580aa3..3886d54 100644
      const PieceToHistory* contHist[] = {
        (ss - 1)->continuationHistory, (ss - 2)->continuationHistory, (ss - 3)->continuationHistory,
        (ss - 4)->continuationHistory, (ss - 5)->continuationHistory, (ss - 6)->continuationHistory};
-@@ -1239,6 +1270,12 @@ moves_loop:  // When in check, search starts here
+@@ -1239,6 +1282,12 @@ moves_loop:  // When in check, search starts here
  
      int moveCount = 0;
  
@@ -115,7 +130,7 @@ index 8580aa3..3886d54 100644
      // Step 14. Loop through all legal moves until no moves remain
      // or a beta cutoff occurs.
      while ((move = mp.next_move()) != Move::none())
-@@ -1302,7 +1339,7 @@ moves_loop:  // When in check, search starts here
+@@ -1302,7 +1351,7 @@ moves_loop:  // When in check, search starts here
                  // Futility pruning for captures
                  if (!givesCheck && lmrDepth < 8)
                  {
@@ -124,7 +139,7 @@ index 8580aa3..3886d54 100644
                                          + PieceValue[capturedPiece] + 117 * captHist / 1024;
  
                      if (futilityValue <= alpha)
-@@ -1333,7 +1370,7 @@ moves_loop:  // When in check, search starts here
+@@ -1333,7 +1382,7 @@ moves_loop:  // When in check, search starts here
                  lmrDepth += lmr_history(history, depth);
  
                  Value futilityValue =
@@ -133,7 +148,7 @@ index 8580aa3..3886d54 100644
  
                  // Futility pruning: parent node
                  // (*Scaler): Generally, more frequent futility pruning scales well
-@@ -1445,6 +1482,10 @@ moves_loop:  // When in check, search starts here
+@@ -1445,6 +1494,10 @@ moves_loop:  // When in check, search starts here
              r += 696;
  
              r -= moveCount * 70;
