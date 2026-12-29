@@ -9,7 +9,9 @@ Knob engine vs master 288d1d9, 1 thread, 16 MB hash, UHO_Lichess_4852_v1, 95% in
 | Discovery, 20k nodes (selected on this, do not count) | 9000 | +3.05 ± 4.14 |
 | 3 replications, 20k nodes | 40200 | +2.90 ± 1.98 |
 | 60k nodes | 3600 | +4.44 ± 5.96 |
-| 5+0.05 real clock | 12800 | -0.71 ± 2.97 |
+| 5+0.05 real clock, first round | 12800 | -0.71 ± 2.97 |
+| 5+0.05 real clock, second round (seeds 71-86, game count fixed in advance) | 25600 | +0.69 ± 2.09 |
+| **5+0.05 real clock, all** | 38400 | **+0.23 ± 1.71** |
 
 The fixed-node gain is significant, the real-clock test does not confirm it.
 No speed loss was found at equal node counts (about 280 position pairs).
@@ -41,3 +43,18 @@ No speed loss was found at equal node counts (about 280 position pairs).
 | Step 13, wider window | spA=130 spB=80 spK=9 | 10800 | -4.09 ± 3.76 |
 | Step 13, cut nodes only | spCut=1 spA=130 spB=80 spK=6 | 12600 | +2.79 ± 3.50 |
 | Step 13, cut nodes, smaller base | spCut=1 spA=50 spB=80 spK=6 | 13200 | -0.16 ± 3.48 |
+
+## Generalizing `futilityMult -= 20 * !ss->ttHit` (child futility, 20k nodes)
+
+`ttBase=9` raises the multiplier to offset the larger number of penalized nodes.
+
+| Smaller margin when | Knobs | Games | Elo |
+|---|---|---|---|
+| no searched TT value | ttMode=1 | 13200 | +1.45 ± 3.42 |
+| no searched TT value | ttMode=1 ttBase=9 | 13200 | -2.16 ± 3.41 |
+| ttDepth < depth - 3 | ttMode=2 ttGK=3 ttBase=9 | 13200 | -0.87 ± 3.48 |
+| ttDepth < depth | ttMode=2 ttGK=0 ttBase=9 | 13200 | +1.63 ± 3.48 |
+| 2.5 per ply of depth gap, up to 20 | ttMode=3 ttBase=9 | 7800 | +2.23 ± 4.60 |
+| miss 20, static eval only 10, searched 0 | ttMode=4 | 13200 | -0.50 ± 3.42 |
+
+The two best are being replicated with fresh seeds (101-106).
