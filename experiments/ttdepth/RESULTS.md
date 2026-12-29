@@ -57,4 +57,12 @@ No speed loss was found at equal node counts (about 280 position pairs).
 | 2.5 per ply of depth gap, up to 20 | ttMode=3 ttBase=9 | 7800 | +2.23 ± 4.60 |
 | miss 20, static eval only 10, searched 0 | ttMode=4 | 13200 | -0.50 ± 3.42 |
 
-The two best are being replicated with fresh seeds (101-106).
+The two best were replicated with fresh seeds (101-106). Fresh games only:
+
+| Variant | Games | Elo |
+|---|---|---|
+| ttMode=3 ttBase=9 | 37800 | -1.63 ± 2.03 |
+| ttMode=2 ttGK=0 ttBase=9 | 33000 | +1.11 ± 2.16 |
+
+Neither shows a gain. The second could still be worth about 1 Elo, which this
+setup cannot resolve; it was not tested on a real clock.
