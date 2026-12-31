@@ -53,7 +53,9 @@ cannot be confirmed with the games available here. This departs from the plan ab
 ## Bundle, finished
 160000 nodes, 1 thread, both halves: -5.5 +- 6.9 (2400 games).
 v13's private per-thread bound table (only from 4 threads up), on vs off, 4 threads, 100000 nodes in total: +13.6 +- 11.2 (994 games);
-selects only, a confirmation on a new seed is running.
+selects only. Confirmation on a new seed: **+9.3 +- 7.1** (2386 games), so it is a real gain at this short setting.
+Not followed up: it is alunwarn's patch and has already passed fishtest at 8 threads, 5+0.05 (6b22df4201de54bfcf119b0f) and
+20+0.2 (6b24aaa2356dabb25c64b720), with a much smaller gain (+3.0 and +1.0 Elo).
 
 ## Round 4, fixed in advance: the reverse of the near-bound caution (`round4.sh`)
 Demanding more near the bound lost about 5.7 Elo in both rounds, once at the TT cutoff and once in the stored depth. Does demanding less gain?
