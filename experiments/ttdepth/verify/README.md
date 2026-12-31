@@ -31,7 +31,7 @@ full rule -2.8 [-5.6, -0.1], one ply shallower -1.0 [-3.9, 2.0], switched only -
 | one ply shallower (`rvMask=6 rvRed=3 rvOff=2`) | 20k | -8.7 +- 4.4 | 8400 |
 | switched only (`rvMask=4`) | 20k+100k | -1.7 +- 3.0 | 17600 |
 | ttMove only, control (`rvMask=1`) | 20k | -17.1 +- 4.2 | 9200 |
-| `rvMask=6` within 30 units of alpha (`rvGap=30`) | 20k | -19.5 +- 8.9 | 2000 |
+| `rvMask=6` within 30 units of alpha (`rvGap=30`) | 20k | -9.8 +- 4.5 (two runs: -6.5, -19.5) | 8000 |
 | every kind within 10 units of alpha (`rvMask=31 rvGap=10`) | 20k | -20.9 +- 5.5 | 5200 |
 
 No version gains.
