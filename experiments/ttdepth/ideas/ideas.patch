@@ -1,0 +1,280 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3..d03d77a 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -828,6 +828,47 @@ void Search::Worker::clear() {
+ }
+ 
+ 
++// Refutation verification. When a reduced child fails high, the parent drops the move at once.
++// rvMask says which fail highs are checked at newDepth - rvOff first (0 reproduces master):
++// 1 child's ttMove cut, 2 child had no ttMove, 4 another move than its ttMove cut,
++// 8 cut without a move (null move, futility, ...), 16 TT cutoff
++int rvMask = 0, rvRed = 2, rvOff = 1, rvMinD = 1, rvMaxMc = 255, rvGap = 10000;
++TUNE(SetRange(0, 255), rvMask, rvRed, rvOff, rvMinD, rvMaxMc);
++TUNE(SetRange(0, 10000), rvGap);  // only when the reduced search failed by at most this much
++#ifdef RVLOG
++static FILE* rvF = nullptr; static bool rvIn = false; static u64 rvC = 0;
++#endif
++
++// Re-search experiment; defaults reproduce master.
++// rsGap/rsMar: at non-PV nodes accept a reduced fail high without the re-search if it would add at most rsGap plies
++// and the score beats alpha by at least rsMar. rsCut: only at expected cut nodes.
++// chGood/chBad: continuation history bonus after a reduced fail high that held / was refuted by the re-search.
++// ttR: less reduction (1024 = one ply) for later moves once the ttMove, stored as a fail high, has failed low here.
++// rfR: the same per late move whose reduced fail high was refuted here (at most 3).
++int rsGap = 0, rsMar = 0, rsCut = 0, chGood = 1305, chBad = 1305, ttR = 0, rfR = 0;
++TUNE(SetRange(0, 300), rsGap, rsMar, rsCut);
++TUNE(SetRange(-4096, 4096), chGood, chBad, ttR, rfR);
++#ifdef RSLOG
++static FILE* rsF = nullptr; static bool rsIn = false; static u64 rsA = 0, rsB = 0;
++#define RSOPEN if (!rsF) rsF = fopen(getenv("RSLOG"), "w")
++#endif
++
++// Ideas that use refutations without extra searches; 0 = master everywhere.
++// "refuted" = the ttMove was stored as a fail high but has just failed low here
++// swD  another move cuts after the ttMove was refuted: store the TT entry swD plies shallower
++// swC  such a cut does not count for cutoffCnt
++// evR  once the ttMove is refuted, stop using the refuted TT value as eval
++// stG  re-searches that add at least stG plies go half way first and stop if the fail high is refuted there
++// ttMal history penalty per ply of TT depth for a refuted quiet ttMove
++// nmB/nmM continuation history bonus for a reduced move that failed low by at most nmM
++// fmB/fmM penalty for a reduced move that failed low by at least fmM
++// rcD  re-search rcD plies shallower when an earlier late fail high was refuted at this node
++// pmS  extra bonus for the previous move if it refuted our stored refutation
++// rdD  change the depth of the remaining moves once the ttMove is refuted
++int swD = 0, swC = 0, evR = 0, stG = 0, ttMal = 0, nmB = 0, nmM = 15, fmB = 0, fmM = 150, rcD = 0, pmS = 0, rdD = 0;
++TUNE(SetRange(0, 4000), swD, swC, evR, stG, ttMal, nmB, nmM, fmB, fmM, rcD, pmS);
++TUNE(SetRange(-3, 3), rdD);
++
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -841,6 +882,8 @@ Value Search::Worker::search(
+     if (depth <= 0)
+         return qsearch<PvNode ? PV : NonPV>(pos, ss, alpha, beta);
+ 
++    ss->cutKind = 8;
++
+     // Limit the depth if extensions made it too large
+     depth = std::min(depth, MAX_PLY - 1);
+ 
+@@ -1013,6 +1056,7 @@ Value Search::Worker::search(
+             // For high rule50 counts don't produce transposition table cutoffs.
+             if (pos.rule50_count() < 96)
+             {
++                ss->cutKind = 16;
+                 if (depth >= 7 && ttData.move && pos.legal(ttData.move)
+                     && !is_decisive(ttData.value))
+                 {
+@@ -1031,6 +1075,7 @@ Value Search::Worker::search(
+                 else
+                     return ttData.value;
+             }
++            ss->cutKind = 8;
+         }
+         // Case B: No cutoff, but depth was sufficient, so the bound points the wrong way.
+         else if (depth > 5)
+@@ -1152,6 +1197,7 @@ Value Search::Worker::search(
+             nmpMinPly = ss->ply + 3 * (depth - R) / 4;
+ 
+             Value v = search<NonPV>(pos, ss, beta - 1, beta, depth - R, false);
++            ss->cutKind = 8;
+ 
+             nmpMinPly = 0;
+ 
+@@ -1237,7 +1283,8 @@ moves_loop:  // When in check, search starts here
+ 
+     value = bestValue;
+ 
+-    int moveCount = 0;
++    int  moveCount = 0, refutedCnt = 0;
++    bool ttRefuted = false;
+ 
+     // Step 14. Loop through all legal moves until no moves remain
+     // or a beta cutoff occurs.
+@@ -1375,6 +1422,7 @@ moves_loop:  // When in check, search starts here
+             ss->excludedMove = move;
+             value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
+             ss->excludedMove = Move::none();
++            ss->cutKind      = 8;
+ 
+             if (value < singularBeta)
+             {
+@@ -1443,6 +1491,7 @@ moves_loop:  // When in check, search starts here
+ 
+             // Base reduction offset to compensate for other tweaks
+             r += 696;
++            r -= ttR * ttRefuted + rfR * std::min(refutedCnt, 3);
+ 
+             r -= moveCount * 70;
+             r -= std::abs(correctionValue) / 25622;
+@@ -1497,10 +1546,55 @@ moves_loop:  // When in check, search starts here
+             Depth d =
+               std::max(1, newDepth + std::min(-r / 1024, ss->ply < 2 * rootDepth ? 2 : 0)) + PvNode;
+ 
++#ifdef RSLOG
++            const u64 rsN0 = u64(nodes); const Depth rsD0 = newDepth;
++#endif
+             ss->reduction = newDepth - d;
+             value         = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, true);
+             ss->reduction = 0;
+ 
++#ifdef RVLOG
++            if (!rvIn && value <= alpha && newDepth >= 6 && newDepth > d && !is_decisive(value) && !is_decisive(alpha)
++                && ++rvC % 2000 == 0 && !threads.stop)
++            {
++                if (!rvF) rvF = fopen(getenv("RVLOG"), "w");
++                rvIn = true;
++                const int k1 = (ss + 1)->cutKind; int kk[3]; Value v[3]; u64 nn[4]; nn[0] = u64(nodes);
++                for (int i = 0; i < 3; ++i)
++                {
++                    v[i] = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth - 1 + i + (i == 2), i ? !cutNode : true);
++                    kk[i] = (ss + 1)->cutKind; nn[i + 1] = u64(nodes);
++                }
++                if (!threads.stop)
++                    fprintf(rvF, "%d %d %d %d %d %d %d %d %d %d  %d %d %llu  %d %d %llu  %d %d %llu\n", newDepth, d, k1, moveCount,
++                      int(PvNode), int(cutNode), ss->ply, int(capture), int(alpha), int(value),
++                      int(v[0]), kk[0], (unsigned long long)(nn[1] - nn[0]), int(v[1]), kk[1], (unsigned long long)(nn[2] - nn[1]),
++                      int(v[2]), kk[2], (unsigned long long)(nn[3] - nn[2]));
++                rvIn = false;
++            }
++#endif
++            // The refutation comes from a much reduced search: see whether it holds
++            if (value <= alpha && ((ss + 1)->cutKind & rvMask) && newDepth - d >= rvRed
++                && newDepth - rvOff > d && newDepth >= rvMinD && moveCount <= rvMaxMc && alpha - value <= rvGap && !is_decisive(value))
++            {
++                d             = newDepth - rvOff;
++                ss->reduction = rvOff;
++                value         = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, true);
++                ss->reduction = 0;
++            }
++
++#ifdef RSLOG
++            if (!rsIn && !PvNode && value <= alpha && newDepth >= 4 && newDepth > d && !is_decisive(value) && !is_decisive(alpha)
++                && ++rsB % 1000 == 0 && !threads.stop)
++            {
++                RSOPEN; rsIn = true;
++                const Value v = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth + 2, !cutNode);
++                if (!threads.stop)
++                    fprintf(rsF, "B %d %d %d %d %d %d %d %d %d %d\n", rsD0, d, int(cutNode), moveCount, int(ttRefuted), refutedCnt,
++                      int(bool(ttData.move)), int(alpha - value), int(v > alpha), int(capture));
++                rsIn = false;
++            }
++#endif
+             // Do a full-depth search when reduced LMR search fails high
+             // (*Scaler) Shallower searches here don't scale well
+             if (value > alpha)
+@@ -1510,14 +1604,42 @@ moves_loop:  // When in check, search starts here
+                 const bool doDeeperSearch    = d < newDepth && value > bestValue + 58;
+                 const bool doShallowerSearch = value < bestValue + 8;
+ 
+-                newDepth += doDeeperSearch - doShallowerSearch;
++                newDepth += doDeeperSearch - doShallowerSearch - rcD * (refutedCnt > 0);
+ 
+-                if (newDepth > d)
+-                    value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
++#ifdef RSLOG
++                const Value rsV = value; const u64 rsN1 = u64(nodes);
++#endif
++                if (newDepth > d
++                    && !(!PvNode && newDepth - d <= rsGap && value - alpha > rsMar && (cutNode || !rsCut)))
++                {
++                    if (stG && newDepth - d >= stG)
++                        value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, (newDepth + d) / 2, !cutNode);
++                    if (value > alpha)
++                        value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
++                }
++#ifdef RSLOG
++                if (!rsIn && !PvNode && newDepth > d && !is_decisive(value) && !is_decisive(rsV) && !is_decisive(alpha)
++                    && ++rsA % 100 == 0 && !threads.stop)
++                {
++                    const u64 n2 = u64(nodes); RSOPEN; rsIn = true;
++                    const Value v = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth + 3, !cutNode);
++                    if (!threads.stop)
++                        fprintf(rsF, "A %d %d %d %d %d %d %d %d %llu %llu %d %d %d\n", newDepth, d, int(cutNode), moveCount,
++                          int(ttRefuted), refutedCnt, int(rsV - alpha), int(value > alpha), (unsigned long long)(rsN1 - rsN0),
++                          (unsigned long long)(n2 - rsN1), int(v > alpha), int(capture), int(bool(ttData.move)));
++                    rsIn = false;
++                }
++#endif
++                refutedCnt += value <= alpha;
+ 
+                 // Post LMR continuation history updates
+-                update_continuation_histories(ss, movedPiece, move.to_sq(), 1305);
++                update_continuation_histories(ss, movedPiece, move.to_sq(),
++                                              value > alpha ? chGood : chBad);
+             }
++            else if (nmB && d < newDepth && alpha - value <= nmM)
++                update_continuation_histories(ss, movedPiece, move.to_sq(), nmB);
++            else if (fmB && d < newDepth && alpha - value >= fmM && !is_decisive(value) && !is_decisive(alpha))
++                update_continuation_histories(ss, movedPiece, move.to_sq(), -fmB);
+         }
+ 
+         // Step 19. Full-depth search when LMR is skipped
+@@ -1554,6 +1676,16 @@ moves_loop:  // When in check, search starts here
+ 
+         // Step 21. Undo move
+         undo_move(pos, move);
++        if (move == ttData.move && value <= alpha && (ttData.bound & BOUND_LOWER) && is_valid(ttData.value) && ttData.value > alpha)
++        {
++            ttRefuted = true;
++            if (evR && !ss->inCheck && eval > ss->staticEval)
++                eval = ss->staticEval;
++            if (ttMal && !capture)
++                update_quiet_histories(pos, ss, *this, move, -std::min(ttMal * ttData.depth, 4000));
++            if (rdD && !rootNode && depth > 3)
++                depth += rdD;
++        }
+ 
+         assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
+ 
+@@ -1619,7 +1751,7 @@ moves_loop:  // When in check, search starts here
+                 else
+                 {
+                     // (*Scaler) Infrequent and small updates scale well
+-                    ss->cutoffCnt += (extension < 2) || PvNode;
++                    ss->cutoffCnt += ((extension < 2) || PvNode) && !(swC && ttRefuted);
+                     break;  // Fail high
+                 }
+             }
+@@ -1666,6 +1798,7 @@ moves_loop:  // When in check, search starts here
+         bonusScale += 152 * (!ss->inCheck && bestValue <= ss->staticEval - 111);
+         bonusScale += 153 * (!(ss - 1)->inCheck && bestValue <= -(ss - 1)->staticEval - 64);
+ 
++        bonusScale += pmS * ttRefuted;
+         bonusScale = std::max(bonusScale, 0);
+ 
+         // scaledBonus ranges from 0 to roughly 2.3M, overflows happen for
+@@ -1697,6 +1830,9 @@ moves_loop:  // When in check, search starts here
+     if (bestValue <= alpha)
+         ss->ttPv = ss->ttPv || (ss - 1)->ttPv;
+ 
++    if (bestValue >= beta && bestMove)
++        ss->cutKind = bestMove == ttData.move ? 1 : ttData.move ? 4 : 2;
++
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
+     if (!excludedMove && !(rootNode && pvIdx))
+@@ -1704,7 +1840,8 @@ moves_loop:  // When in check, search starts here
+                        bestValue >= beta    ? BOUND_LOWER
+                        : PvNode && bestMove ? BOUND_EXACT
+                                             : BOUND_UPPER,
+-                       moveCount != 0 ? depth : std::min(MAX_PLY - 1, depth + 6), bestMove,
++                       moveCount != 0 ? (swD && ttRefuted && bestValue >= beta ? std::max(1, depth - swD) : depth)
++                                      : std::min(MAX_PLY - 1, depth + 6), bestMove,
+                        unadjustedStaticEval, tt.generation());
+ 
+     // Adjust correction history if the best move is not a capture and
+diff --git a/src/search.h b/src/search.h
+index 00d125f..c2590a7 100644
+--- a/src/search.h
++++ b/src/search.h
+@@ -102,6 +102,7 @@ struct Stack {
+     bool                      followPV;
+     int                       cutoffCnt;
+     int                       reduction;
++    int                       cutKind;
+     int                       priorNMPFailHigh;
+     Value                     evalRecord;
+ };
