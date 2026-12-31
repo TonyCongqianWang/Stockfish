@@ -69,3 +69,4 @@ Demanding more near the bound lost about 5.7 Elo in both rounds, once at the TT 
 * Result (before worker 7's second half, whose container was restarted): rule A +3.2 +- 1.7 (46800 games), rule B **+4.8 +- 1.9** (37800).
   Both pass. The missing 6000 games would have to score -6 Elo or worse to put B below A, so rule B goes to the real clock now (`round5.sh B`).
   A half cut short by a restart keeps its finished chunks and is continued on a new seed, whatever its score.
+* Final, with worker 7's second half: rule B **+4.82 +- 1.76** (43800 games, lower 97.5% limit +2.82). The choice of B stands.
