@@ -18,6 +18,7 @@
 
 #include "network.h"
 
+#include <cassert>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -142,7 +143,8 @@ int Network::layer_stack(const Position& pos) const {
 
 Value Network::evaluate(const Position&    pos,
                         AccumulatorStack&  accumulatorStack,
-                        AccumulatorCaches& cache) const {
+                        AccumulatorCaches& cache,
+                        usize              layerStackSet) const {
 
     constexpr u64 alignment = CacheLineSize;
 
@@ -152,7 +154,8 @@ Value Network::evaluate(const Position&    pos,
 
     NNZInfo<L1> nnzInfo;
 
-    const int bucket = layer_stack(pos);
+    assert(layerStackSet < layerStackSets);
+    const usize bucket = layerStackSet * storedLayerStacks + layer_stack(pos);
 
     featureTransformer.transform(pos, accumulatorStack, cache, transformedFeatures, nnzInfo);
     const auto positional = network[bucket].propagate(transformedFeatures, nnzInfo);
@@ -192,13 +195,16 @@ void Network::verify(const std::function<void(std::string_view)>& f,
 
     if (f)
     {
-        usize size = sizeof(featureTransformer) + sizeof(NetworkArchitecture) * storedLayerStacks;
+        usize size = sizeof(featureTransformer)
+                   + sizeof(NetworkArchitecture) * storedLayerStacks * layerStackSets;
         f("NNUE evaluation using " + evalfilePath.string() + " ("
           + std::to_string(size / (1024 * 1024)) + "MiB, ("
           + std::to_string(featureTransformer.InputDimensions) + ", "
           + std::to_string(network[0].TransformedFeatureDimensions) + ", "
           + std::to_string(network[0].FC_0_OUTPUTS) + ", " + std::to_string(network[0].FC_1_OUTPUTS)
-          + ", 1))");
+          + ", 1)"
+          + (layerStackSets > 1 ? ", " + std::to_string(layerStackSets) + " layer-stack sets" : "")
+          + ")");
     }
 }
 
@@ -216,17 +222,20 @@ NnueEvalTrace Network::trace_evaluate(const Position&    pos,
     const int bucket = layer_stack(pos);
 
     NnueEvalTrace t{};
-    t.correctBucket = bucket;
-    t.layerStacks   = storedLayerStacks;
+    t.correctBucket  = bucket;
+    t.layerStacks    = storedLayerStacks;
+    t.layerStackSets = layerStackSets;
 
     NNZInfo<L1> nnzInfo;
     featureTransformer.transform(pos, accumulatorStack, cache, transformedFeatures, nnzInfo);
 
-    for (IndexType b = 0; b < storedLayerStacks; ++b)
-    {
-        const auto positional = network[b].propagate(transformedFeatures, nnzInfo);
-        t.positional[b]       = static_cast<Value>(positional);
-    }
+    for (IndexType set = 0; set < layerStackSets; ++set)
+        for (IndexType b = 0; b < storedLayerStacks; ++b)
+        {
+            const auto positional =
+              network[set * storedLayerStacks + b].propagate(transformedFeatures, nnzInfo);
+            t.positional[set][b] = static_cast<Value>(positional);
+        }
 
     return t;
 }
@@ -275,7 +284,7 @@ usize Network::get_content_hash() const {
     hash_combine(h, featureTransformer);
     for (const u16 f : layerStackFallback)
         hash_combine(h, f);
-    for (usize i = 0; i < storedLayerStacks; ++i)
+    for (usize i = 0; i < storedLayerStacks * layerStackSets; ++i)
         hash_combine(h, network[i]);
     return h;
 }
@@ -310,14 +319,25 @@ bool Network::read_parameters(std::istream& stream) {
         return false;
     if (hashValue != Network::hash)
         return false;
-    if (read_little_endian<u32>(stream) != LayerStackTableHash
-        || read_little_endian<u32>(stream) != RawLayerStacks)
+    if (read_little_endian<u32>(stream) != LayerStackTableHash)
         return false;
-    storedLayerStacks = read_little_endian<u32>(stream);
-    if (storedLayerStacks == 0 || storedLayerStacks > LayerStacks)
+    const u32 rawCount = read_little_endian<u32>(stream);
+    layerStackSets     = rawCount / RawLayerStacks;
+    if (layerStackSets == 0 || layerStackSets > MaxLayerStackSets
+        || rawCount != layerStackSets * RawLayerStacks)
+        return false;
+    const u32 storedCount = read_little_endian<u32>(stream);
+    storedLayerStacks     = storedCount / layerStackSets;
+    if (storedLayerStacks == 0 || storedLayerStacks > RawLayerStacks
+        || storedCount != storedLayerStacks * layerStackSets)
         return false;
     for (u16& f : layerStackFallback)
         if ((f = read_little_endian<u16>(stream)) >= RawLayerStacks)
+            return false;
+    // The other sets have the same table, with indices that count on from set to set
+    for (IndexType s = RawLayerStacks; s < rawCount; ++s)
+        if (read_little_endian<u16>(stream)
+            != s / RawLayerStacks * RawLayerStacks + layerStackFallback[s % RawLayerStacks])
             return false;
     IndexType stored = 0;
     for (IndexType s = 0; s < RawLayerStacks; ++s)
@@ -334,7 +354,7 @@ bool Network::read_parameters(std::istream& stream) {
     }
     if (!Detail::read_parameters(stream, featureTransformer))
         return false;
-    for (usize i = 0; i < storedLayerStacks; ++i)
+    for (usize i = 0; i < storedLayerStacks * layerStackSets; ++i)
         if (!Detail::read_parameters(stream, network[i]))
             return false;
     return stream && stream.peek() == std::ios::traits_type::eof();

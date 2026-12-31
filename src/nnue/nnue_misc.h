@@ -44,9 +44,10 @@ struct EvalFile {
 };
 
 struct NnueEvalTrace {
-    Value positional[LayerStacks];
+    Value positional[MaxLayerStackSets][RawLayerStacks];
     usize correctBucket;
-    usize layerStacks;
+    usize layerStacks;  // of each set
+    usize layerStackSets;
 };
 
 class Network;

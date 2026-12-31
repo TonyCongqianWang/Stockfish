@@ -66,22 +66,41 @@ trace(Position& pos, const Eval::NNUE::Network& network, Eval::NNUE::Accumulator
     auto t = network.trace_evaluate(pos, *accumulators, caches);
 
     ss << "NNUE network contributions (Normalized, "
-       << (pos.side_to_move() == WHITE ? "White to move)" : "Black to move)") << std::endl
-       << "+------------+------------+\n"
-       << "|   Bucket   | Evaluation |\n"
-       << "+------------+------------+\n";
+       << (pos.side_to_move() == WHITE ? "White to move)" : "Black to move)") << std::endl;
+
+    // One column for each set of layer stacks
+    const auto separator = [&] {
+        ss << "+------------+";
+        for (usize set = 0; set < t.layerStackSets; ++set)
+            ss << "------------+";
+        ss << '\n';
+    };
+
+    separator();
+    ss << "|   Bucket   |";
+    if (t.layerStackSets == 1)
+        ss << " Evaluation |";
+    else
+        for (usize set = 0; set < t.layerStackSets; ++set)
+            ss << "   Set " << set << "    |";
+    ss << '\n';
+    separator();
 
     for (usize bucket = 0; bucket < t.layerStacks; ++bucket)
     {
-        ss << "|  " << std::left << std::setw(10) << bucket << std::right << "|  ";
-        format_cp_aligned_dot(t.positional[bucket], ss, pos);
-        ss << "   |";
+        ss << "|  " << std::left << std::setw(10) << bucket << std::right << '|';
+        for (usize set = 0; set < t.layerStackSets; ++set)
+        {
+            ss << "  ";
+            format_cp_aligned_dot(t.positional[set][bucket], ss, pos);
+            ss << "   |";
+        }
         if (bucket == t.correctBucket)
             ss << " <-- this bucket is used";
         ss << '\n';
     }
 
-    ss << "+------------+------------+\n";
+    separator();
 
     return ss.str();
 }

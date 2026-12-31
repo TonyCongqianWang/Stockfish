@@ -47,7 +47,11 @@ constexpr int       L2 = 32;
 constexpr int       L3 = 32;
 
 constexpr IndexType RawLayerStacks = 192;
-constexpr IndexType LayerStacks    = RawLayerStacks;
+
+// A net can hold several sets of layer stacks that were trained as an ensemble on top of the same
+// feature transformer. The search lets them take turns, see Search::Worker::evaluate().
+constexpr IndexType MaxLayerStackSets = 4;
+constexpr IndexType LayerStacks       = RawLayerStacks * MaxLayerStackSets;
 
 struct NetworkArchitecture {
     static constexpr IndexType TransformedFeatureDimensions = L1;

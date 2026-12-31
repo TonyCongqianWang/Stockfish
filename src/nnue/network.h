@@ -75,10 +75,13 @@ class Network {
     // Differs between builds that store the same parameters differently
     static usize get_layout_hash();
 
+    // The number of sets of layer stacks that can take turns
+    usize layer_stack_sets() const { return layerStackSets; }
+
     Value evaluate(const Position&    pos,
                    AccumulatorStack&  accumulatorStack,
-                   AccumulatorCaches& cache) const;
-
+                   AccumulatorCaches& cache,
+                   usize              layerStackSet) const;
 
     void verify(const std::function<void(std::string_view)>& f,
                 const EvalFile&                              evalFile,
@@ -103,11 +106,13 @@ class Network {
     // Input feature converter
     FeatureTransformer featureTransformer;
 
-    // Evaluation function
+    // Evaluation function: the stored layer stacks of all sets, one set after the other. The
+    // tables hold for each set.
     NetworkArchitecture network[LayerStacks];
     u16                 layerStackFallback[RawLayerStacks];
     u16                 layerStackIndex[RawLayerStacks];
-    IndexType           storedLayerStacks = 0;
+    IndexType           storedLayerStacks = 0;  // of each set
+    IndexType           layerStackSets    = 0;
 
     bool initialized = false;
 

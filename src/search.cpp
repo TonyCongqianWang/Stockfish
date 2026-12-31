@@ -1967,7 +1967,18 @@ TimePoint Search::Worker::elapsed() const {
 // Evaluate the current position of the game tree, from the point of view of
 // the side to move.
 Value Search::Worker::evaluate(const Position& pos) {
-    return Eval::evaluate(network[numaAccessToken], pos, accumulatorStack, refreshTable);
+    const auto& net = network[numaAccessToken];
+
+    // The sets of layer stacks of a net take turns, so that a search averages over their errors
+    // at the speed of a single one. The accumulators are the same for all sets, so a change costs
+    // no more than loading a few layer stacks into the cache. Threads use different sets at the
+    // same time, and each move of a game starts with another one, since a short search might not
+    // get through all of them.
+    constexpr u64 NodesPerTurn = 8192;
+
+    const u32 turn = u32(nodes / NodesPerTurn) + u32(threadIdx) + u32(rootPos.game_ply() / 2);
+
+    return Eval::evaluate(net, pos, accumulatorStack, refreshTable, turn % net.layer_stack_sets());
 }
 
 namespace {

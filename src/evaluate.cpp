@@ -55,10 +55,11 @@ static Value scale_evaluation(Value nnue, const Position& pos) {
 Value Eval::evaluate(const Eval::NNUE::Network&     network,
                      const Position&                pos,
                      Eval::NNUE::AccumulatorStack&  accumulators,
-                     Eval::NNUE::AccumulatorCaches& caches) {
+                     Eval::NNUE::AccumulatorCaches& caches,
+                     usize                          layerStackSet) {
 
     assert(!pos.checkers());
-    Value nnue = network.evaluate(pos, accumulators, caches);
+    Value nnue = network.evaluate(pos, accumulators, caches, layerStackSet);
     return scale_evaluation(nnue, pos);
 }
 
@@ -80,8 +81,17 @@ std::string Eval::trace(Position& pos, const Eval::NNUE::Network& network) {
 
     ss << std::showpoint << std::showpos << std::fixed << std::setprecision(2) << std::setw(15);
 
-    Value nnue = network.evaluate(pos, *accumulators, *caches);
+    Value nnue = network.evaluate(pos, *accumulators, *caches, 0);
     Value s_v  = scale_evaluation(nnue, pos);  // requires stm perspective
+
+    // With several sets of layer stacks, all but this line is about the first one
+    if (network.layer_stack_sets() > 1)
+    {
+        ss << "NNUE evaluation by layer-stack set";
+        for (usize set = 0; set < network.layer_stack_sets(); ++set)
+            ss << " " << network.evaluate(pos, *accumulators, *caches, set);
+        ss << " (side to move, internal units)\n";
+    }
 
     ss << "NNUE evaluation          " << nnue << " (side to move, internal units)\n";
 
