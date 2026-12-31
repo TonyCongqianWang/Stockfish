@@ -1,6 +1,6 @@
 """pool_trap.py FILES: pool the R rows of trap.py; paired difference of each variant to master, bootstrap over positions"""
-import re,sys,numpy as np
-V=['master','rule (depth-2)','switched only','rule, one ply shallower','ttMove only (control)'];S=set();Q=[]
+import re,sys,os,numpy as np
+V=(os.environ.get('TRAPV') or 'master|rule (depth-2)|switched only|rule, one ply shallower|ttMove only (control)').split('|');S=set();Q=[]
 for f in sys.argv[1:]:
     for b in re.finditer(r'(?:R [01] \d+(?: [01]{4}){5}(?:\\n|\s)+){15,}',open(f).read()):
         r=tuple(re.findall(r'R ([01]) (\d+) ([01]{4}) ([01]{4}) ([01]{4}) ([01]{4}) ([01]{4})',b[0]))

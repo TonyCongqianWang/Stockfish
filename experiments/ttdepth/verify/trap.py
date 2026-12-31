@@ -1,9 +1,9 @@
 """trap.py ENGINE BOOK SECS SEED PART PARTS OUT FILES: positions from ../blindness/blind.py output where master's searches disagreed
 or all missed a better move. Every variant gets the same NEW start-up search (so master is not judged on the searches that
 selected the position), then 8M nodes: does it have the better move at 1,2,4,8M? Output: sys gap, then 4 bits per variant."""
-import subprocess,random,sys,json,time
+import subprocess,random,sys,json,time,os
 E,B,T,SEED,I,P,OUT=sys.argv[1:8];T=float(T);I=int(I);P=int(P);L=open(B).read().splitlines();N=1000000
-V=['','rvMask=6','rvMask=4','rvMask=6 rvRed=3 rvOff=2','rvMask=1']
+V=os.environ.get('TRAPV','|rvMask=6|rvMask=4|rvMask=6 rvRed=3 rvOff=2|rvMask=1').split('|')
 R={}
 for f in sys.argv[8:]:
     for l in open(f):
@@ -20,7 +20,7 @@ def go(c):
         k=l.split()
         if l.startswith('bestmove'):return s
         if 'pv' in k and 'nodes' in k:s.append((int(k[k.index('nodes')+1]),k[k.index('pv')+1]))
-D=dict(rvMask=0,rvRed=2,rvOff=1);p.stdin.write('setoption name Hash value 64\n')
+D={x.split('=')[0]:0 for v in V for x in v.split()};D.update({k:v for k,v in dict(rvRed=2,rvOff=1).items() if k in D});p.stdin.write('setoption name Hash value 64\n')
 for pos,(sy,gap,g) in K:
     if time.time()-t0>T:break
     pr=' '.join(random.choice(L).split(';')[0].split()[:4])+' 0 1';b=[]
