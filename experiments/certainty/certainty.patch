@@ -1,0 +1,81 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3d7..ea8934017 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -828,6 +828,19 @@ void Search::Worker::clear() {
+ }
+ 
+ 
++// Node-certainty experiment. A decision "value above/below bound" is certain when an estimate is
++// far from the bound on either side, contested when it is close. Defaults reproduce master.
++int cLmr = 0, cLmrMid = 512, cSpan = 400;       // LMR: r += cLmr * (certainty - cLmrMid) / 1024
++int cHindLo = 0, cHindHi = 32000;               // reduced child: |eval-beta| < lo: +1 ply, > hi: -1 ply
++int cTtLo = 0, cTtHi = 32000, cTtEval = 0;      // TT cutoff: |ttValue-beta| < lo needs +1 depth, > hi allows -1
++int cNear = 0, cNearR = 2;                      // LMR fail low within cNear of alpha: search at full depth
++TUNE(SetRange(-8192, 8192), cLmr, cLmrMid);
++TUNE(SetRange(1, 32000), cSpan);
++TUNE(SetRange(0, 32000), cHindLo, cHindHi, cTtLo, cTtHi, cTtEval, cNear, cNearR);
++#ifdef CERT_STATS
++double cStatN = 0, cStatS = 0;
++#endif
++
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -973,6 +986,16 @@ Value Search::Worker::search(
+     if (priorReduction >= 2 && depth >= 2 && staticEvalDiff > 166)
+         depth--;
+ 
++    // Certainty of the expected result, now that the eval after the move is known
++    if (priorReduction >= 1 && !PvNode && !ss->inCheck && !excludedMove && !is_decisive(beta))
++    {
++        const int dist = std::abs(ss->staticEval - beta);
++        if (dist < cHindLo)
++            depth++;
++        else if (dist > cHindHi && depth >= 2)
++            depth--;
++    }
++
+     // A reduced move whose static eval gain beats that of every reduced
+     // sibling before it gets one ply back.
+     if (priorReduction >= 1 && !ss->inCheck && !(ss - 1)->inCheck && !(ss - 1)->excludedMove)
+@@ -991,7 +1014,10 @@ Value Search::Worker::search(
+     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
+     //         always check the validity of the TT value because of access races.
+     if (!PvNode && !excludedMove && is_valid(ttData.value)
+-        && ttData.depth > depth - (ttData.value <= beta))
++        && ttData.depth > depth - (ttData.value <= beta)
++                            + (std::abs(ttData.value - beta) < cTtLo
++                               && (!cTtEval || std::abs(ss->staticEval - beta) < cTtEval))
++                            - (std::abs(ttData.value - beta) > cTtHi && !is_decisive(ttData.value) && !is_decisive(beta)))
+     {
+         // Case A: TT entry can produce a cutoff
+         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
+@@ -1478,6 +1504,15 @@ moves_loop:  // When in check, search starts here
+             if (!capture && alpha != -VALUE_INFINITE && !is_decisive(alpha))
+                 r += 3 * std::clamp(alpha - eval, -64, 96);
+ 
++            if (!ss->inCheck && alpha != -VALUE_INFINITE && !is_decisive(alpha))
++            {
++                const int cert = 1024 * std::min(std::abs(ss->staticEval - alpha), cSpan) / cSpan;
++                r += cLmr * (cert - cLmrMid) / 1024;
++#ifdef CERT_STATS
++                if (depth >= 2 && moveCount > 1) cStatN++, cStatS += cert;
++#endif
++            }
++
+             // Scale up reductions for expected ALL nodes
+             if (allNode)
+                 r += r * 268 / (256 * depth + 286);
+@@ -1501,6 +1536,11 @@ moves_loop:  // When in check, search starts here
+             value         = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, true);
+             ss->reduction = 0;
+ 
++            // Reduced fail low close to the bound is a contested result
++            if (!PvNode && value <= alpha && value > alpha - cNear && newDepth - d >= cNearR)
++                value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
++
++            else
+             // Do a full-depth search when reduced LMR search fails high
+             // (*Scaler) Shallower searches here don't scale well
+             if (value > alpha)
