@@ -1,0 +1,13 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3..9608ce9 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -991,7 +991,7 @@ Value Search::Worker::search(
+     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
+     //         always check the validity of the TT value because of access races.
+     if (!PvNode && !excludedMove && is_valid(ttData.value)
+-        && ttData.depth > depth - (ttData.value <= beta))
++        && ttData.depth > depth - (ttData.value <= beta) - (std::abs(ttData.value - beta) < 20))
+     {
+         // Case A: TT entry can produce a cutoff
+         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
