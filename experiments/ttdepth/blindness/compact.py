@@ -3,6 +3,10 @@ N sys gap ply B-hits C-hits good:searches,refutations,broken others(at least 2 s
 import json,sys
 R=[json.loads(l) for f in sys.argv[1:] for l in open(f)]
 S=[r for r in R if 'sys' in r]
+for r in R:
+    if any(' ' in m for m in r.get('V',{})):r.clear();r.update(N=0,A=['x'],bad=1)   # move list bug before the parser fix
+B=sum('bad' in r for r in R);R=[r for r in R if 'bad' not in r];S=[r for r in R if 'sys' in r]
+print('# dropped',B)
 print('#',R[0]['N'],'pos',len(R),'dis',sum(len(set(r['A']))>1 for r in R),'win',sum('good' in r and 'sys' not in r for r in R),'syschk',len(S),'sysmiss',sum(r.get('good',r['A'][0])!=r['A'][0] for r in S))
 for r in R:
     if 'C' not in r:continue

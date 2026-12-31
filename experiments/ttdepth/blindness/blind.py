@@ -2,7 +2,8 @@
 A: 4 perturbed searches of N nodes. If they disagree, each candidate is judged alone with 4N nodes.
 B: one new perturbed search of 8N nodes: how often does an unselected search find the winner?
 C: the first A search that missed it goes on to 8N nodes.   Engine prints raw scores and P1 lines."""
-import subprocess,random,sys,json,time
+import subprocess,random,sys,json,time,re,os
+SYS=os.environ.get('SYS')=='1'   # only look for moves that all four searches miss
 E,BOOK,N,T,SEED,OUT=sys.argv[1],sys.argv[2],int(float(sys.argv[3])),float(sys.argv[4]),int(sys.argv[5]),sys.argv[6]
 GAP=25;random.seed(SEED);L=open(BOOK).read().splitlines();o=open(OUT,'a')
 p=subprocess.Popen([E],stdin=-1,stdout=-1,text=True)
@@ -54,11 +55,12 @@ while time.time()-t0<T:
         A.append(at(s,N))
     if not ok:continue
     np_+=1;rec=dict(seed=SEED,N=N,pos=pos,A=A);c=sorted(set(A));sysm=False
-    if len(c)==1 and random.random()<0.2:   # everyone agrees: look for something all of them miss
+    if SYS and len(c)>1:continue
+    if len(c)==1 and (SYS or random.random()<0.2):   # everyone agrees: look for something all of them miss
         w(pos);w('go perft 1');mv=[]
         for l in p.stdout:
             if l.startswith('Nodes searched'):break
-            if ': ' in l:mv.append(l.split(':')[0])
+            if re.match(r'[a-h][1-8][a-h][1-8][qrbn]?: 1$',l):mv.append(l.split(':')[0])
         rec['sys']=1;R=[]
         for m in mv:
             if m!=c[0]:R.append((fresh(pos,PA[0],N//8,' searchmoves '+m)[3],m))
@@ -68,7 +70,11 @@ while time.time()-t0<T:
         V={m:fresh(pos,PA[0],4*N,' searchmoves '+m)[3] for m in c[:4]};rec['V']=V
         r=sorted(((v,m) for m,v in V.items() if v is not None),reverse=True)
         if len(r)>1 and r[0][0]-r[1][0]>=GAP:
-            g=r[0][1];rec['good']=g
+            g=r[0][1]
+            if SYS and g!=A[0]:   # the move was picked as the best of many, so check it again
+                q=rf();U=[fresh(pos,q,8*N,' searchmoves '+m)[3] for m in (g,A[0])];rec['U']=U
+                if None in U or U[0]-U[1]<GAP:g=A[0]
+            rec['good']=g
             miss=[i for i,m in enumerate(A) if m!=g]
             if miss:
                 _,s,p1,_=fresh(pos,rf(),8*N);rec['B']=[at(s,j*N) for j in (1,2,3,4,6,8)]
