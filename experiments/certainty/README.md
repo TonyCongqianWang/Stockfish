@@ -66,3 +66,6 @@ Demanding more near the bound lost about 5.7 Elo in both rounds, once at the TT 
 * Follow-up, fixed after the first halves (both rules positive) and before the second: if at least one rule passes, the better one alone
   plays master on a real clock, 5+0.05, 1 thread, as a clean patch without options, on all eight workers and new seeds
   (about 20000 games). Success = lower 95% limit above 0 on those games only.
+* Result (before worker 7's second half, whose container was restarted): rule A +3.2 +- 1.7 (46800 games), rule B **+4.8 +- 1.9** (37800).
+  Both pass. The missing 6000 games would have to score -6 Elo or worse to put B below A, so rule B goes to the real clock now (`round5.sh B`).
+  A half cut short by a restart keeps its finished chunks and is continued on a new seed, whatever its score.
