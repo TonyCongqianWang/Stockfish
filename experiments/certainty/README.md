@@ -63,3 +63,6 @@ Demanding more near the bound lost about 5.7 Elo in both rounds, once at the TT 
   with one ply less depth. Each plays master at 40000 nodes, workers 1-4 rule A, 5-8 rule B, on seeds not used before.
 * Two rules are tested, so success = lower 97.5% limit (2.24 standard errors) above 0 on all games of a rule. No other selection.
 * A success then needs a real-clock match. If both lose or stay near 0, master is at the optimum of this axis and the axis is closed.
+* Follow-up, fixed after the first halves (both rules positive) and before the second: if at least one rule passes, the better one alone
+  plays master on a real clock, 5+0.05, 1 thread, as a clean patch without options, on all eight workers and new seeds
+  (about 20000 games). Success = lower 95% limit above 0 on those games only.
