@@ -76,3 +76,8 @@ Rule B gained +4.8 at 40000 fixed nodes but not at 5+0.05. Its speed per node co
 * This explains round 5, it cannot rescue the rule: whatever comes out, the rule needs a real-clock gain to be useful.
 * Reading: 95% interval entirely below +4.8 = the gain shrinks with nodes (scaling). Interval that contains +4.8 and lies above 0 = nodes are not the
   cause, look at the clock (time management). Anything else = undecided.
+
+## Round 5 result (real clock 5+0.05, `pool_penta.py results/round5_tc5.txt`): rule B FAILS
+-0.6 +- 2.2 Elo (22400 games) against +4.8 +- 1.8 at 40000 fixed nodes; the difference, 5.4 +- 2.8, is not noise. Not for fishtest.
+At this clock the engine searches about 126000 nodes per move on average (median 85000; 1990 moves, one test machine), two to three times round 4.
+Worker 3's last 1400 games ran on another CPU with rebuilt engines (same build for both sides).
