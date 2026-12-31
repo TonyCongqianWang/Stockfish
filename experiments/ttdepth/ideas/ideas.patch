@@ -1,8 +1,8 @@
 diff --git a/src/search.cpp b/src/search.cpp
-index 8580aa3..d03d77a 100644
+index 8580aa3..5c2beb7 100644
 --- a/src/search.cpp
 +++ b/src/search.cpp
-@@ -828,6 +828,47 @@ void Search::Worker::clear() {
+@@ -828,6 +828,52 @@ void Search::Worker::clear() {
  }
  
  
@@ -47,10 +47,15 @@ index 8580aa3..d03d77a 100644
 +TUNE(SetRange(0, 4000), swD, swC, evR, stG, ttMal, nmB, nmM, fmB, fmM, rcD, pmS);
 +TUNE(SetRange(-3, 3), rdD);
 +
++// snap: a reduction of exactly one ply is often followed by an almost identical re-search.
++// 1 = search such moves at full depth at once, 2 = reduce them by two plies
++int snap = 0;
++TUNE(SetRange(0, 2), snap);
++
  // Main search function for both PV and non-PV nodes
  template<NodeType nodeType>
  Value Search::Worker::search(
-@@ -841,6 +882,8 @@ Value Search::Worker::search(
+@@ -841,6 +887,8 @@ Value Search::Worker::search(
      if (depth <= 0)
          return qsearch<PvNode ? PV : NonPV>(pos, ss, alpha, beta);
  
@@ -59,7 +64,7 @@ index 8580aa3..d03d77a 100644
      // Limit the depth if extensions made it too large
      depth = std::min(depth, MAX_PLY - 1);
  
-@@ -1013,6 +1056,7 @@ Value Search::Worker::search(
+@@ -1013,6 +1061,7 @@ Value Search::Worker::search(
              // For high rule50 counts don't produce transposition table cutoffs.
              if (pos.rule50_count() < 96)
              {
@@ -67,7 +72,7 @@ index 8580aa3..d03d77a 100644
                  if (depth >= 7 && ttData.move && pos.legal(ttData.move)
                      && !is_decisive(ttData.value))
                  {
-@@ -1031,6 +1075,7 @@ Value Search::Worker::search(
+@@ -1031,6 +1080,7 @@ Value Search::Worker::search(
                  else
                      return ttData.value;
              }
@@ -75,7 +80,7 @@ index 8580aa3..d03d77a 100644
          }
          // Case B: No cutoff, but depth was sufficient, so the bound points the wrong way.
          else if (depth > 5)
-@@ -1152,6 +1197,7 @@ Value Search::Worker::search(
+@@ -1152,6 +1202,7 @@ Value Search::Worker::search(
              nmpMinPly = ss->ply + 3 * (depth - R) / 4;
  
              Value v = search<NonPV>(pos, ss, beta - 1, beta, depth - R, false);
@@ -83,7 +88,7 @@ index 8580aa3..d03d77a 100644
  
              nmpMinPly = 0;
  
-@@ -1237,7 +1283,8 @@ moves_loop:  // When in check, search starts here
+@@ -1237,7 +1288,8 @@ moves_loop:  // When in check, search starts here
  
      value = bestValue;
  
@@ -93,7 +98,7 @@ index 8580aa3..d03d77a 100644
  
      // Step 14. Loop through all legal moves until no moves remain
      // or a beta cutoff occurs.
-@@ -1375,6 +1422,7 @@ moves_loop:  // When in check, search starts here
+@@ -1375,6 +1427,7 @@ moves_loop:  // When in check, search starts here
              ss->excludedMove = move;
              value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
              ss->excludedMove = Move::none();
@@ -101,7 +106,7 @@ index 8580aa3..d03d77a 100644
  
              if (value < singularBeta)
              {
-@@ -1443,6 +1491,7 @@ moves_loop:  // When in check, search starts here
+@@ -1443,6 +1496,7 @@ moves_loop:  // When in check, search starts here
  
              // Base reduction offset to compensate for other tweaks
              r += 696;
@@ -109,9 +114,12 @@ index 8580aa3..d03d77a 100644
  
              r -= moveCount * 70;
              r -= std::abs(correctionValue) / 25622;
-@@ -1497,10 +1546,55 @@ moves_loop:  // When in check, search starts here
+@@ -1496,11 +1550,58 @@ moves_loop:  // When in check, search starts here
+             // are not allowed deep, relative to rootDepth, in the search tree.
              Depth d =
                std::max(1, newDepth + std::min(-r / 1024, ss->ply < 2 * rootDepth ? 2 : 0)) + PvNode;
++            if (snap && !PvNode && newDepth - d == 1)
++                d = snap == 1 ? newDepth : std::max(1, newDepth - 2);
  
 +#ifdef RSLOG
 +            const u64 rsN0 = u64(nodes); const Depth rsD0 = newDepth;
@@ -165,7 +173,7 @@ index 8580aa3..d03d77a 100644
              // Do a full-depth search when reduced LMR search fails high
              // (*Scaler) Shallower searches here don't scale well
              if (value > alpha)
-@@ -1510,14 +1604,42 @@ moves_loop:  // When in check, search starts here
+@@ -1510,14 +1611,42 @@ moves_loop:  // When in check, search starts here
                  const bool doDeeperSearch    = d < newDepth && value > bestValue + 58;
                  const bool doShallowerSearch = value < bestValue + 8;
  
@@ -212,7 +220,7 @@ index 8580aa3..d03d77a 100644
          }
  
          // Step 19. Full-depth search when LMR is skipped
-@@ -1554,6 +1676,16 @@ moves_loop:  // When in check, search starts here
+@@ -1554,6 +1683,16 @@ moves_loop:  // When in check, search starts here
  
          // Step 21. Undo move
          undo_move(pos, move);
@@ -229,7 +237,7 @@ index 8580aa3..d03d77a 100644
  
          assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
  
-@@ -1619,7 +1751,7 @@ moves_loop:  // When in check, search starts here
+@@ -1619,7 +1758,7 @@ moves_loop:  // When in check, search starts here
                  else
                  {
                      // (*Scaler) Infrequent and small updates scale well
@@ -238,7 +246,7 @@ index 8580aa3..d03d77a 100644
                      break;  // Fail high
                  }
              }
-@@ -1666,6 +1798,7 @@ moves_loop:  // When in check, search starts here
+@@ -1666,6 +1805,7 @@ moves_loop:  // When in check, search starts here
          bonusScale += 152 * (!ss->inCheck && bestValue <= ss->staticEval - 111);
          bonusScale += 153 * (!(ss - 1)->inCheck && bestValue <= -(ss - 1)->staticEval - 64);
  
@@ -246,7 +254,7 @@ index 8580aa3..d03d77a 100644
          bonusScale = std::max(bonusScale, 0);
  
          // scaledBonus ranges from 0 to roughly 2.3M, overflows happen for
-@@ -1697,6 +1830,9 @@ moves_loop:  // When in check, search starts here
+@@ -1697,6 +1837,9 @@ moves_loop:  // When in check, search starts here
      if (bestValue <= alpha)
          ss->ttPv = ss->ttPv || (ss - 1)->ttPv;
  
@@ -256,7 +264,7 @@ index 8580aa3..d03d77a 100644
      // Step 24. Write gathered information in transposition table. Note that the
      // static evaluation is saved as it was before correction history.
      if (!excludedMove && !(rootNode && pvIdx))
-@@ -1704,7 +1840,8 @@ moves_loop:  // When in check, search starts here
+@@ -1704,7 +1847,8 @@ moves_loop:  // When in check, search starts here
                         bestValue >= beta    ? BOUND_LOWER
                         : PvNode && bestMove ? BOUND_EXACT
                                              : BOUND_UPPER,
