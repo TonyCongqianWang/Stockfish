@@ -16,3 +16,7 @@ for nm,q in [('1M',[s for s in S if s[0]=='1000']),('4M',[s for s in S if s[0]==
         d=X[:,a]-X[:,1];b=np.array([d[rng.integers(0,len(d),len(d))].mean(0) for _ in range(2000)])*100;lo,hi=np.percentile(b,[2.5,97.5],axis=0)
         print('  %-19s'%l,(100*X[:,a].mean(0)).round(1),'vs K',' '.join('%+.1f [%.1f,%.1f]'%(100*m,x,y) for m,x,y in zip(d.mean(0),lo,hi)))
     d=X[:,2,2]-X[:,3,2];print('   table minus histories at 4N %.1f +- %.1f'%(100*d.mean(),196*d.std()/len(d)**.5))
+g=[np.array([[int(s[6][j])-int(s[3][j]) for j in range(3)] for s in S if s[0]==n]) for n in('1000','4000')]
+if min(map(len,g))>20:
+    d=g[1].mean(0)-g[0].mean(0);e=(g[0].var(0)/len(g[0])+g[1].var(0)/len(g[1]))**.5
+    print('gain from erasing both, 4M minus 1M, at 1N 2N 4N:',' '.join('%+.1f +- %.1f'%(100*a,196*b) for a,b in zip(d,e)))
