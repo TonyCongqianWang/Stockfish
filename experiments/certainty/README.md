@@ -31,3 +31,14 @@ Error size measured by re-searching corrected errors against bounds shifted by 1
 SF_SIZE=1 SF_KM=63488 SF_MIND=4 SF_T=150 SF_LV=1, 100000 nodes). Settled errors are somewhat larger, but expected loss (error rate x size)
 is still highest near the bound for LMR, TT cutoffs and fail-low nodes and flat for fail-high nodes.
 So the lost Elo of near-bound caution is not explained by those errors being cheap.
+
+## Bundle: is it the search or the networks? (v13 vs v11 search changes on master's network)
+1 thread: 20000 nodes -9.7 +- 7.4 (3000 games), 100000 nodes -1.2 +- 10.2 (1200), 160000 nodes -8.7 +- 9.9 (1200, first half).
+4 threads, 100000 nodes in total: +1.0 +- 6.5 (3000). Fishtest at 60+0.6: 8 threads +18.7 +- 2.2, 1 thread -8.4 +- 2.4.
+
+## Round 3, fixed in advance: does switching between separately trained networks help by itself?
+`net_setup.sh`, `nets.sh`. v13 switches between eight networks only from 4 threads up. Here it does so at 1 thread (2048 nodes per
+network, 40000 nodes per move) and plays v13 with one single network I, for I = 1..8, the same time for each.
+* The mean of the eight results is the gain from diversity, whatever the strength of the single networks. Success = lower 95% limit > 0.
+* The result against the best single network says whether it would be useful in practice (selection makes the best one look too good).
+* Fixed nodes ignore the cost of changing networks (cache), so a success needs a real-clock match before it means anything for play.

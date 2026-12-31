@@ -1,0 +1,59 @@
+diff -ru a/src/engine.cpp b/src/engine.cpp
+--- a/src/engine.cpp	2026-12-30 08:00:45.000000000 +0000
++++ b/src/engine.cpp	2026-12-31 14:43:12.459130465 +0000
+@@ -108,6 +108,16 @@
+           return std::nullopt;
+       }));
+ 
++    options.add("NetFrom", Option(4, 1, 1024, [this](const Option& o) {
++        Eval::netFrom = int(o);
++        resize_threads();
++        return std::nullopt;
++    }));
++    options.add("NetSlice", Option(65536, 512, 1 << 24, [](const Option& o) {
++        Eval::netSlice = int(o);
++        return std::nullopt;
++    }));
++
+     options.add(  //
+       "Ponder", Option(false));
+ 
+diff -ru a/src/evaluate.h b/src/evaluate.h
+--- a/src/evaluate.h	2026-12-30 08:00:45.000000000 +0000
++++ b/src/evaluate.h	2026-12-31 14:43:12.453245400 +0000
+@@ -49,7 +49,9 @@
+ constexpr int NetCount = 8;
+ 
+ // Whether so many threads use the other nets, too
+-constexpr bool uses_other_nets(usize threadCount) { return threadCount >= 4; }
++inline int netFrom = 4;       // option NetFrom: smallest thread count that switches nets
++inline u64 netSlice = 65536;  // option NetSlice
++inline bool uses_other_nets(usize threadCount) { return threadCount >= usize(netFrom); }
+ 
+ // A search is cut into slices by the nodes of its main thread, and NetOfSlice names the net of
+ // sixteen of them in turn: 0 is the first one, 1 the second and so on. Nodes and not time, so a
+@@ -58,10 +60,10 @@
+ // change the net has to come into the cache, which costs every thread about 0.2 ms. The turn
+ // begins with the search and shows all nets within its first eight slices, because many searches
+ // are short.
+-constexpr u64 NetSlice      = 65536;  // 0.1 s at 672,000 nodes a second, the speed of fishtest
++constexpr u64 NetSliceDefault = 65536;  // 0.1 s at 672,000 nodes a second, the speed of fishtest
+ constexpr int NetOfSlice[16] = {0, 1, 2, 3, 4, 5, 6, 7, 7, 6, 5, 4, 3, 2, 1, 0};
+ 
+-constexpr int net_at(u64 mainNodes) { return NetOfSlice[mainNodes / NetSlice % 16]; }
++inline int net_at(u64 mainNodes) { return NetOfSlice[mainNodes / netSlice % 16]; }
+ 
+ namespace NNUE {
+ class Network;
+diff -ru a/src/thread.cpp b/src/thread.cpp
+--- a/src/thread.cpp	2026-12-30 08:00:45.000000000 +0000
++++ b/src/thread.cpp	2026-12-31 14:43:12.455947673 +0000
+@@ -312,7 +312,7 @@
+ 
+     // Every second move of a game begins in the middle of the turn, so that short searches show
+     // the other nets, too
+-    netOffset  = pos.game_ply() / 2 % 2 * (std::size(Eval::NetOfSlice) / 2) * Eval::NetSlice;
++    netOffset  = pos.game_ply() / 2 % 2 * (std::size(Eval::NetOfSlice) / 2) * Eval::netSlice;
+     currentNet = Eval::uses_other_nets(threads.size()) ? Eval::net_at(netOffset) : 0;
+ 
+     Search::RootMoves rootMoves;
