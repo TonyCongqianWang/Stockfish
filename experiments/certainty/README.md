@@ -12,3 +12,11 @@ One error estimate transfers between decision types (same-depth AUC 0.73-0.80 on
 * Stage 2: the factors with a positive effect of at least 1.5 standard errors are combined and played against master on new seeds.
   Only stage 2 games count. Success = lower 95% limit above 0.
 * Then a real-clock match, because fixed nodes ignore speed.
+
+## Round 2, fixed before round 1 results were known
+The audit shows depth alone predicts badly whether a finished node's result is right (AUC 0.61 on unseen positions,
+0.77 with certainty signals). `design2.py` therefore shifts the *stored TT depth* by certainty.
+* 40000 nodes per move. Row 0 is master against itself and must be compatible with 0.
+* The best combination predicted by the main effects, together with any round 1 factor that qualified, then plays a
+  confirmation on new seeds at 40000 and at 160000 nodes. Only the confirmation counts.
+* Round 1 (20000 nodes) cannot reject an idea: changes that scale well may lose at short time control.

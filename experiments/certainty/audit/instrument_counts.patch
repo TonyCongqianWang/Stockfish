@@ -1,0 +1,447 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3d7..15feb80f5 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -19,6 +19,17 @@
+ #include "search.h"
+ 
+ #include <algorithm>
++#include <cstdio>
++#include <cstdarg>
++#include <unistd.h>
++#include <fcntl.h>
++#include <sys/wait.h>
++#include <vector>
++// shadow visit counts of history entries, indexed by entry address (tables are contiguous and < 2^24 entries)
++static std::vector<uint16_t> hcC(1 << 24), hcM(1 << 24), hcP(1 << 24);
++static inline uint16_t& hc(std::vector<uint16_t>& v, const void* p) { return v[(reinterpret_cast<uintptr_t>(p) >> 1) & ((1 << 24) - 1)]; }
++static inline void hinc(std::vector<uint16_t>& v, const void* p) { uint16_t& x = hc(v, p); x += x < 65535; }
++static int hx[8];
+ #include <array>
+ #include <atomic>
+ #include <cassert>
+@@ -828,10 +839,66 @@ void Search::Worker::clear() {
+ }
+ 
+ 
+-// Main search function for both PV and non-PV nodes
++// ---- audit instrumentation ----
++namespace {
++enum { K_RAZ, K_RFP, K_NMP, K_PC, K_SPC, K_LMP, K_CFUT, K_CSEE, K_HIST, K_FUT, K_QSEE, K_LMR1, K_LMRF, K_TTC, K_NLO, K_NHI, K_N };
++int  envi(const char* n, int d) { const char* e = std::getenv(n); return e ? std::atoi(e) : d; }
++struct Audit {
++    bool on = std::getenv("SF_AUDIT") != nullptr;
++    int  fd = 0, minLog = -1, evFd = 0, role = 0;  // role 0 base, 1 corrected, 2 placebo
++    bool forced = false, active = false, noShort = false, flipped = false;
++    long id = 0; u64 n0 = 0; u64 rng = 0x9E3779B97F4A7C15ULL ^ (u64(getpid()) << 20);
++    int  out = -1; int LV = envi("SF_LV", 8); int DD = envi("SF_DD", 4); u64 CAP = envi("SF_CAP", 60000); u64 WARM = envi("SF_WARM", 20000);
++    double c[K_N]; u64 seen[K_N][40] = {};
++    double u() { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return (rng >> 11) * 0x1.0p-53; }
++    void log(const char* f, ...) {
++        if (out < 0) out = open(std::getenv("SF_AUDIT"), O_WRONLY | O_CREAT | O_APPEND, 0644);
++        char b[900]; va_list a; va_start(a, f); int n = vsnprintf(b, sizeof b, f, a); va_end(a);
++        if (write(out, b, n)) {}
++    }
++    // Sampling: rate ~ TARGET/seen so that every (kind, depth) cell gets a similar number of events.
++    double p = 0;
++    bool samp(int k, int d, u64 nodes) {
++        static const int KM = envi("SF_KM", 0xFFFFFF), MIND = envi("SF_MIND", 1);
++        if (!on || active || role || nodes < WARM || !(KM >> k & 1) || d < MIND) return false;
++        u64& x = seen[k][std::min(d, 39)]; ++x;
++        static const double T = envi("SF_T", 3);
++        p = std::min(1.0, T / double(x)) * 0.5;
++        if (u() >= p) return false;
++        return true;
++    }
++    void begin(u64 nodes) { active = true; evFd = minLog = fd; ++id; n0 = nodes; }
++} au;
++}
++
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+   Position& pos, Stack* ss, Value alpha, Value beta, Depth depth, const bool cutNode) {
++    if (!au.on)
++        return search_impl<nodeType>(pos, ss, alpha, beta, depth, cutNode);
++    ++au.fd;
++    Value v = search_impl<nodeType>(pos, ss, alpha, beta, depth, cutNode);
++    if (au.active && au.fd == au.minLog && !threads.stop)
++    {
++        au.log("L %d %ld %d %d %d %d %d %d %llu %d %d\n", getppid() == 0 ? 0 : au.role, au.id, au.evFd - au.fd, ss->ply, int(v >= beta), int(v > alpha), int(nodeType), depth, (unsigned long long) (nodes - au.n0), int(v), int(alpha));
++        --au.minLog;
++        if (au.evFd - au.minLog >= au.LV || au.minLog <= 0 || nodes - au.n0 > au.CAP || ss->ply == 0)
++        {
++            if (au.role) _exit(7);
++            au.active = false;
++        }
++    }
++    --au.fd;
++    return v;
++}
++
++// Main search function for both PV and non-PV nodes
++template<NodeType nodeType>
++Value Search::Worker::search_impl(
++  Position& pos, Stack* ss, Value alpha, Value beta, Depth depth, const bool cutNode) {
++    const bool noShort = au.noShort;
++    au.noShort = false;
++    const u64 nodesIn = nodes;
+ 
+     constexpr bool PvNode   = nodeType != NonPV;
+     constexpr bool rootNode = nodeType == Root;
+@@ -867,6 +934,8 @@ Value Search::Worker::search(
+     SearchedList capturesSearched;
+     SearchedList quietsSearched;
+ 
++    if (au.role && nodes - au.n0 > 4 * au.CAP) { au.log("C %d %ld\n", au.role, au.id); _exit(au.flipped ? 7 : 0); }
++
+     // Step 1. Initialize node
+     ss->inCheck   = pos.checkers();
+     ss->moveCount = 0;
+@@ -988,9 +1057,47 @@ Value Search::Worker::search(
+         }
+     }
+ 
++    auto feat = [&](int k, Value V, int mc, int nd, int d, int rr, int cap, int chk, int hist, int cd, int cv, int cb, u64 used, int cse) {
++        au.log("E %ld %d %.6f %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %llu %d %d %d %d %d %d %d %d %d\n", au.id, k, au.p, ss->ply, rootDepth, depth, nd, d, rr, mc,
++          int(cutNode), int(PvNode), int(ss->ttPv), int(improving), int(ss->inCheck), cap, chk, hist, int(std::abs(correctionValue) / 1000), int(ss->staticEval - alpha), int(eval - alpha),
++          bestValue == -VALUE_INFINITE ? -9999 : int(bestValue - alpha), int(ttHit), ttHit ? ttData.depth : -9, int(ttData.bound), is_valid(ttData.value) ? int(ttData.value - alpha) : 9999, int(bool(ttData.move)), int(ttCapture),
++          int(V - alpha), staticEvalDiff, priorReduction, (ss + 1)->cutoffCnt, int(ss->staticEval - unadjustedStaticEval), pos.non_pawn_material(), cd, cv, cb, (unsigned long long) used, cse, hx[0], hx[1], hx[2], hx[3], hx[4], hx[5], hx[6], hx[7]);
++    };
++    // Verifies a node-level shortcut; returns the value the caller should return.
++    auto auditNode2 = [&](int k, Value V, int mc, u64 used) -> Value {
++        if (!au.forced && (PvNode || excludedMove || noShort || !au.samp(k, depth, nodes))) return V;
++        au.forced = false;
++        au.begin(nodes);
++        feat(k, V, mc, 0, 0, 0, 0, 0, 0, 0, 0, 0, used, 0);
++        pid_t c = fork();
++        if (!c)
++        {
++            au.role = 1; limits.nodes = 0; limits.depth = 0; au.noShort = true; au.active = false;
++           
++            Value T1 = search_impl<NonPV>(pos, ss, alpha, beta, depth, cutNode);
++            const u64 c1 = nodes - au.n0;
++            au.noShort = true;
++            Value T = search_impl<NonPV>(pos, ss, alpha, beta, depth + au.DD, cutNode);
++            au.active = true;
++            const bool flip = (T >= beta) != (V >= beta);
++            au.log("V %ld %d %llu %d %d %llu\n", au.id, int(flip), (unsigned long long) c1, int(T - alpha), int((T1 >= beta) != (V >= beta)), (unsigned long long) (nodes - au.n0));
++            if (!flip) _exit(0);
++            au.flipped = true;
++            pid_t q = fork();
++            if (!q) { au.role = 2; return V; }
++            int st; waitpid(q, &st, 0);
++            return T;
++        }
++        int st; waitpid(c, &st, 0); if (!(WIFEXITED(st) && WEXITSTATUS(st) == 7)) au.active = false;
++        return V;
++    };
++    auto auditNode = [&](int k, Value V) { return auditNode2(k, V, 0, nodes - nodesIn); };
++    int auditForce = -1;  // set in the child when a pruned move is being searched
++    Value auditV0  = VALUE_NONE;
++
+     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
+     //         always check the validity of the TT value because of access races.
+-    if (!PvNode && !excludedMove && is_valid(ttData.value)
++    if (!noShort && !PvNode && !excludedMove && is_valid(ttData.value)
+         && ttData.depth > depth - (ttData.value <= beta))
+     {
+         // Case A: TT entry can produce a cutoff
+@@ -1023,13 +1130,13 @@ Value Search::Worker::search(
+ 
+                     // Check that the ttValue after the tt move would also trigger a cutoff
+                     if (!is_valid(ttDataNext.value))
+-                        return ttData.value;
++                        return auditNode(K_TTC, ttData.value);
+ 
+                     if ((ttData.value >= beta) == (-ttDataNext.value >= beta))
+-                        return ttData.value;
++                        return auditNode(K_TTC, ttData.value);
+                 }
+                 else
+-                    return ttData.value;
++                    return auditNode(K_TTC, ttData.value);
+             }
+         }
+         // Case B: No cutoff, but depth was sufficient, so the bound points the wrong way.
+@@ -1083,10 +1190,10 @@ Value Search::Worker::search(
+     }
+ 
+     if (ss->inCheck)
+-        goto moves_loop;
++        eval = ss->staticEval;
+ 
+     // Use static evaluation difference to improve quiet move ordering
+-    if ((ss - 1)->currentMove.is_ok() && !(ss - 1)->inCheck && !priorCapture)
++    if (!ss->inCheck && (ss - 1)->currentMove.is_ok() && !(ss - 1)->inCheck && !priorCapture)
+     {
+         int evalDiff = std::clamp(-staticEvalDiff, -191, 177) + 60;
+         mainHistory[~us][(ss - 1)->currentMove.raw()] << evalDiff * 10;
+@@ -1098,12 +1205,12 @@ Value Search::Worker::search(
+ 
+     // Step 8. Razoring
+     // If eval is really low, skip search entirely and return the qsearch value
+-    if (allNode && eval < alpha - 339 * depth && !seekMate)
+-        return qsearch<NonPV>(pos, ss, alpha, beta);
++    if (!ss->inCheck && !noShort && allNode && eval < alpha - 339 * depth && !seekMate)
++        return auditNode(K_RAZ, qsearch<NonPV>(pos, ss, alpha, beta));
+ 
+     // Step 9. Futility pruning: child node
+     // The depth condition is important for mate finding. It should NOT be tuned.
+-    if (!ss->ttPv && depth < (seekMate ? 6 : 19) && eval >= beta && (!ttData.move || ttCapture)
++    if (!ss->inCheck && !noShort && !ss->ttPv && depth < (seekMate ? 6 : 19) && eval >= beta && (!ttData.move || ttCapture)
+         && !is_loss(beta) && !is_win(eval))
+     {
+         Value futilityMult = std::min(45 + depth * 4, 87);
+@@ -1114,11 +1221,11 @@ Value Search::Worker::search(
+                              + std::abs(correctionValue) / 187260;
+ 
+         if (eval - futilityMargin >= beta)
+-            return (702 * beta + 322 * eval) / 1024;
++            return auditNode(K_RFP, (702 * beta + 322 * eval) / 1024);
+     }
+ 
+     // Step 10. Null move search with verification search
+-    if (cutNode
++    if (!ss->inCheck && !noShort && cutNode
+         && ss->staticEval + 50 * ss->priorNMPFailHigh >= beta - 14 * depth - 46 * improving + 368
+         && !excludedMove && pos.non_pawn_material(us) && ss->ply >= nmpMinPly && beta >= -2028)
+     {
+@@ -1141,7 +1248,7 @@ Value Search::Worker::search(
+             if (nmpMinPly || depth < 16)
+             {
+                 ++ss->priorNMPFailHigh;
+-                return nullValue;
++                return auditNode(K_NMP, nullValue);
+             }
+ 
+             // Recursive verification is not allowed
+@@ -1167,19 +1274,20 @@ Value Search::Worker::search(
+             depth--;
+     }
+ 
+-    improving |= ss->staticEval >= beta;
++    if (!ss->inCheck)
++        improving |= ss->staticEval >= beta;
+ 
+     // Step 11. Internal iterative reductions
+     // At sufficient depth, reduce depth for PV/Cut nodes without a TTMove.
+     // (*Scaler) Making IIR more aggressive scales poorly.
+-    if (!allNode && depth >= 6 && !ttData.move)
++    if (!ss->inCheck && !allNode && depth >= 6 && !ttData.move)
+         depth--;
+ 
+     // Step 12. ProbCut
+     // If we have a good enough capture (or queen promotion) and a reduced search
+     // returns a value much above beta, we can (almost) safely prune the previous move.
+     probCutBeta = beta + 242 - 66 * improving;
+-    if (depth >= 3 && beta != VALUE_INFINITE && !is_decisive(beta)
++    if (!ss->inCheck && !noShort && depth >= 3 && beta != VALUE_INFINITE && !is_decisive(beta)
+         && !(is_valid(ttData.value) && ttData.value < probCutBeta))
+     {
+         assert(probCutBeta < VALUE_INFINITE && probCutBeta > beta);
+@@ -1214,18 +1322,17 @@ Value Search::Worker::search(
+                                probCutDepth + 1, move, unadjustedStaticEval, tt.generation());
+ 
+                 if (!is_decisive(value))
+-                    return value - (probCutBeta - beta);
++                    return auditNode(K_PC, value - (probCutBeta - beta));
+             }
+         }
+     }
+ 
+-moves_loop:  // When in check, search starts here
+ 
+     // Step 13. A small ProbCut idea
+     probCutBeta = beta + 404;
+-    if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
++    if (!noShort && (ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
+         && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value) && !seekMate)
+-        return probCutBeta;
++        return auditNode(K_SPC, probCutBeta);
+ 
+     const PieceToHistory* contHist[] = {
+       (ss - 1)->continuationHistory, (ss - 2)->continuationHistory, (ss - 3)->continuationHistory,
+@@ -1267,6 +1374,14 @@ moves_loop:  // When in check, search starts here
+         const bool  givesCheck = pos.gives_check(move);
+         const Piece movedPiece = pos.moved_piece(move);
+ 
++        auto setHx = [&] {
++            const auto &m0 = mainHistory[us][move.raw()]; const auto &c0 = (*contHist[0])[movedPiece][move.to_sq()]; const auto &c1 = (*contHist[1])[movedPiece][move.to_sq()];
++            const auto &p0 = sharedHistory.pawn_entry(pos)[movedPiece][move.to_sq()];
++            hx[0] = m0; hx[1] = c0; hx[2] = c1; hx[3] = p0; hx[4] = hc(hcM, &m0); hx[5] = hc(hcC, &c0); hx[6] = hc(hcC, &c1); hx[7] = hc(hcP, &p0);
++        };
++        // pawn_entry depends on the position, so read everything before do_move
++        if (au.on && !au.role) setHx();
++        int hy[8]; std::copy(hx, hx + 8, hy);
+         // Calculate new depth for this move
+         newDepth = depth - 1;
+ 
+@@ -1281,6 +1396,19 @@ moves_loop:  // When in check, search starts here
+         if (ss->ttPv)
+             r += 958;
+ 
++        const bool sampledOK = !PvNode && !excludedMove;
++        auditForce = -1;
++        // Audits a pruned move: the child searches it, everybody else prunes.
++        auto prune = [&](int k) -> bool {
++            if (!sampledOK || !au.samp(k, depth, nodes)) return true;
++            au.begin(nodes);
++            std::copy(hy, hy + 8, hx);
++            feat(k, alpha, moveCount, newDepth, 0, r, capture, givesCheck, capture ? 0 : mainHistory[us][move.raw()], 0, 0, 0, 0, 0);
++            pid_t c = fork();
++            if (!c) { au.role = 1; limits.nodes = 0; limits.depth = 0; auditForce = k; au.active = false; return false; }
++            int st; waitpid(c, &st, 0); if (!(WIFEXITED(st) && WEXITSTATUS(st) == 7)) au.active = false;
++            return true;
++        };
+         // Step 15. Pruning at shallow depths.
+         // Depth conditions are important for mate finding.
+         if (!rootNode && pos.non_pawn_material(us) && bestValue != -VALUE_INFINITE
+@@ -1305,7 +1433,7 @@ moves_loop:  // When in check, search starts here
+                     Value futilityValue = ss->staticEval + 234 + 238 * lmrDepth
+                                         + PieceValue[capturedPiece] + 117 * captHist / 1024;
+ 
+-                    if (futilityValue <= alpha)
++                    if (auditForce < 0 && futilityValue <= alpha && prune(K_CFUT))
+                         continue;
+                 }
+ 
+@@ -1313,7 +1441,7 @@ moves_loop:  // When in check, search starts here
+                 // Avoid pruning sacrifices of our last piece for stalemate.
+                 int margin = 173 * depth + captHist * 33 / 1024;
+                 if ((alpha >= VALUE_DRAW || pos.non_pawn_material(us) != PieceValue[movedPiece])
+-                    && !pos.see_ge(move, -margin))
++                    && auditForce < 0 && !pos.see_ge(move, -margin) && prune(K_CSEE))
+                     continue;
+             }
+             else if (!ss->followPV || !PvNode)
+@@ -1324,7 +1452,7 @@ moves_loop:  // When in check, search starts here
+                             / 1024;
+ 
+                 // Continuation history based pruning
+-                if (history < -4346 * depth)
++                if (auditForce < 0 && history < -4346 * depth && prune(K_HIST))
+                     continue;
+ 
+                 history += 69 * mainHistory[us][move.raw()] / 32;
+@@ -1337,7 +1465,7 @@ moves_loop:  // When in check, search starts here
+ 
+                 // Futility pruning: parent node
+                 // (*Scaler): Generally, more frequent futility pruning scales well
+-                if (!ss->inCheck && lmrDepth < 12 && futilityValue <= alpha)
++                if (auditForce < 0 && !ss->inCheck && lmrDepth < 12 && futilityValue <= alpha && prune(K_FUT))
+                 {
+                     if (bestValue <= futilityValue && !is_win(futilityValue))
+                         bestValue = futilityValue;
+@@ -1347,7 +1475,7 @@ moves_loop:  // When in check, search starts here
+                 lmrDepth = std::max(lmrDepth, 0);
+ 
+                 // Prune moves with negative SEE
+-                if (!pos.see_ge(move, -25 * lmrDepth * lmrDepth))
++                if (auditForce < 0 && !pos.see_ge(move, -25 * lmrDepth * lmrDepth) && prune(K_QSEE))
+                     continue;
+             }
+         }
+@@ -1497,9 +1625,39 @@ moves_loop:  // When in check, search starts here
+             Depth d =
+               std::max(1, newDepth + std::min(-r / 1024, ss->ply < 2 * rootDepth ? 2 : 0)) + PvNode;
+ 
++            int lk = -1, cd = -9, cv = 9999, cb = 0; u64 nb = nodes;
++            if (auditForce < 0 && sampledOK && d < newDepth)
++            {
++                lk = au.u() < .5 ? K_LMR1 : K_LMRF;
++                if (!au.samp(lk, depth, nodes)) lk = -1;
++                else
++                {
++                    auto [h2, t2, w2] = tt.probe(pos.key());
++                    if (h2) { cd = t2.depth; cb = int(t2.bound); if (is_valid(t2.value)) cv = -value_from_tt(t2.value, ss->ply + 1, pos.rule50_count()) - alpha; }
++                }
++            }
+             ss->reduction = newDepth - d;
+             value         = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, true);
+             ss->reduction = 0;
++            if (lk >= 0 && value <= alpha && !threads.stop && !au.active && !au.role)
++            {
++                au.begin(nodes);
++                std::copy(hy, hy + 8, hx);
++                feat(lk, value, moveCount, newDepth, d, r, capture, givesCheck, ss->statScore, cd, cv, cb, nodes - nb, (ss + 1)->inCheck ? 9999 : -(ss + 1)->staticEval - alpha);
++                pid_t c = fork();
++                if (!c)
++                {
++                    au.role = 1; limits.nodes = 0; limits.depth = 0; auditForce = lk; auditV0 = value; au.active = false;
++                    const Depth dd = lk == K_LMR1 ? d + 1 : newDepth;
++                    if (lk == K_LMR1 && dd < newDepth) ss->reduction = newDepth - dd;
++                    value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, dd, dd < newDepth ? true : !cutNode);
++                    ss->reduction = 0;
++                    if (value > alpha && dd < newDepth)
++                        value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
++                    goto audited;
++                }
++                int st; waitpid(c, &st, 0); if (!(WIFEXITED(st) && WEXITSTATUS(st) == 7)) au.active = false;
++            }
+ 
+             // Do a full-depth search when reduced LMR search fails high
+             // (*Scaler) Shallower searches here don't scale well
+@@ -1552,9 +1710,34 @@ moves_loop:  // When in check, search starts here
+             value = -search<PV>(pos, ss + 1, -beta, -alpha, newDepth, false);
+         }
+ 
++    audited:
+         // Step 21. Undo move
+         undo_move(pos, move);
+ 
++        if (auditForce >= 0)
++        {
++            const u64  c1 = nodes - au.n0;
++            const bool f1 = value > alpha;
++            do_move(pos, move, givesCheck, capture, *ss);
++            value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth + au.DD, !cutNode);
++            undo_move(pos, move);
++            const bool flip = value > alpha;
++            au.active = true;
++            au.log("V %ld %d %llu %d %d %llu\n", au.id, int(flip), (unsigned long long) c1, int(value - alpha), int(f1), (unsigned long long) (nodes - au.n0));
++            if (!flip) _exit(0);
++            au.flipped = true;
++            const int k = auditForce;
++            auditForce  = -1;
++            pid_t q = fork();
++            if (!q)
++            {
++                au.role = 2;
++                if (k < K_LMR1) continue;
++                value = auditV0;
++            }
++            else { int st; waitpid(q, &st, 0); }
++        }
++
+         assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
+ 
+         // Step 22. Check for a new best move
+@@ -1720,6 +1903,11 @@ moves_loop:  // When in check, search starts here
+ 
+     // The search is now complete
+     assert(-VALUE_INFINITE < bestValue && bestValue < VALUE_INFINITE);
++    if (!PvNode && moveCount && !is_decisive(bestValue) && !excludedMove && !noShort)
++    {
++        const int kk = bestValue >= beta ? K_NHI : K_NLO;
++        if (au.samp(kk, depth, nodes)) { au.forced = true; return auditNode2(kk, bestValue, moveCount, nodes - nodesIn); }
++    }
+     return bestValue;
+ }
+ 
+@@ -2086,6 +2274,7 @@ void update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus) {
+ 
+             int multiplier = CMHCMultipliers[positiveCount];
+             historyEntry << bonus * weight * multiplier / 65536 + 73 * (i < 2);
++            hinc(hcC, &historyEntry);
+         }
+     }
+ }
+@@ -2096,6 +2285,8 @@ void update_quiet_histories(
+   const Position& pos, Stack* ss, Search::Worker& workerThread, Move move, int bonus) {
+ 
+     Color us = pos.side_to_move();
++    hinc(hcM, &workerThread.mainHistory[us][move.raw()]);
++    hinc(hcP, &workerThread.sharedHistory.pawn_entry(pos)[pos.moved_piece(move)][move.to_sq()]);
+     workerThread.mainHistory[us][move.raw()] << bonus;  // Untuned to prevent duplicate effort
+ 
+     if (ss->ply < LOW_PLY_HISTORY_SIZE)

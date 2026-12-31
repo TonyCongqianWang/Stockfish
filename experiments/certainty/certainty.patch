@@ -1,8 +1,8 @@
 diff --git a/src/search.cpp b/src/search.cpp
-index 8580aa3d7..ea8934017 100644
+index 8580aa3d7..73b41e04b 100644
 --- a/src/search.cpp
 +++ b/src/search.cpp
-@@ -828,6 +828,19 @@ void Search::Worker::clear() {
+@@ -828,6 +828,22 @@ void Search::Worker::clear() {
  }
  
  
@@ -15,6 +15,9 @@ index 8580aa3d7..ea8934017 100644
 +TUNE(SetRange(-8192, 8192), cLmr, cLmrMid);
 +TUNE(SetRange(1, 32000), cSpan);
 +TUNE(SetRange(0, 32000), cHindLo, cHindHi, cTtLo, cTtHi, cTtEval, cNear, cNearR);
++int sOpp = 0, sType = 0, sNear = 0, sFar = 0, sNearM = 20, sFarM = 100;  // stored depth: trust instead of depth alone
++TUNE(SetRange(0, 20), sOpp, sType, sNear, sFar);
++TUNE(SetRange(0, 1000), sNearM, sFarM);
 +#ifdef CERT_STATS
 +double cStatN = 0, cStatS = 0;
 +#endif
@@ -22,7 +25,7 @@ index 8580aa3d7..ea8934017 100644
  // Main search function for both PV and non-PV nodes
  template<NodeType nodeType>
  Value Search::Worker::search(
-@@ -973,6 +986,16 @@ Value Search::Worker::search(
+@@ -973,6 +989,16 @@ Value Search::Worker::search(
      if (priorReduction >= 2 && depth >= 2 && staticEvalDiff > 166)
          depth--;
  
@@ -39,7 +42,7 @@ index 8580aa3d7..ea8934017 100644
      // A reduced move whose static eval gain beats that of every reduced
      // sibling before it gets one ply back.
      if (priorReduction >= 1 && !ss->inCheck && !(ss - 1)->inCheck && !(ss - 1)->excludedMove)
-@@ -991,7 +1014,10 @@ Value Search::Worker::search(
+@@ -991,7 +1017,10 @@ Value Search::Worker::search(
      // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
      //         always check the validity of the TT value because of access races.
      if (!PvNode && !excludedMove && is_valid(ttData.value)
@@ -51,7 +54,7 @@ index 8580aa3d7..ea8934017 100644
      {
          // Case A: TT entry can produce a cutoff
          if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
-@@ -1478,6 +1504,15 @@ moves_loop:  // When in check, search starts here
+@@ -1478,6 +1507,15 @@ moves_loop:  // When in check, search starts here
              if (!capture && alpha != -VALUE_INFINITE && !is_decisive(alpha))
                  r += 3 * std::clamp(alpha - eval, -64, 96);
  
@@ -67,7 +70,7 @@ index 8580aa3d7..ea8934017 100644
              // Scale up reductions for expected ALL nodes
              if (allNode)
                  r += r * 268 / (256 * depth + 286);
-@@ -1501,6 +1536,11 @@ moves_loop:  // When in check, search starts here
+@@ -1501,6 +1539,11 @@ moves_loop:  // When in check, search starts here
              value         = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, true);
              ss->reduction = 0;
  
@@ -79,3 +82,30 @@ index 8580aa3d7..ea8934017 100644
              // Do a full-depth search when reduced LMR search fails high
              // (*Scaler) Shallower searches here don't scale well
              if (value > alpha)
+@@ -1699,12 +1742,25 @@ moves_loop:  // When in check, search starts here
+ 
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
++    Depth storeDepth = depth;
++    if (!PvNode && depth >= 2 && moveCount && !is_decisive(bestValue))
++    {
++        const bool high   = bestValue >= beta;
++        const int  margin = high ? bestValue - beta : beta - 1 - bestValue;
++        const bool opposite =
++          is_valid(ttData.value)
++          && (high ? (ttData.bound & BOUND_UPPER) && ttData.value < beta
++                   : (ttData.bound & BOUND_LOWER) && ttData.value >= beta);
++        storeDepth += -sOpp * opposite - sType * (high != cutNode) - sNear * (margin < sNearM)
++                    + sFar * (margin >= sFarM);
++        storeDepth = std::clamp(storeDepth, 1, MAX_PLY - 1);
++    }
+     if (!excludedMove && !(rootNode && pvIdx))
+         ttWriter.write(posKey, value_to_tt(bestValue, ss->ply), ss->ttPv,
+                        bestValue >= beta    ? BOUND_LOWER
+                        : PvNode && bestMove ? BOUND_EXACT
+                                             : BOUND_UPPER,
+-                       moveCount != 0 ? depth : std::min(MAX_PLY - 1, depth + 6), bestMove,
++                       moveCount != 0 ? storeDepth : std::min(MAX_PLY - 1, depth + 6), bestMove,
+                        unadjustedStaticEval, tt.generation());
+ 
+     // Adjust correction history if the best move is not a capture and
