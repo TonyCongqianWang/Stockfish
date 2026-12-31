@@ -1,0 +1,64 @@
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -324,7 +324,9 @@
+     (void) network[numaAccessToken];
+ }
+ 
++void osc_next();
+ void Search::Worker::start_searching() {
++    if (is_mainthread()) osc_next();
+ 
+     accumulatorStack.reset();
+ 
+@@ -828,6 +830,7 @@
+ }
+ 
+ 
++static FILE* gF = nullptr; static int gId = 0; void osc_next() { ++gId; }
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -866,7 +869,8 @@
+ 
+     SearchedList capturesSearched;
+     SearchedList quietsSearched;
+-
++    const u64 oscN0 = u64(nodes); const Value oscBeta = beta; Value oscTtRes = VALUE_NONE;
++    const int oscRed = (ss - 1)->reduction; int oscD0 = 0, oscMc = 0;
+     // Step 1. Initialize node
+     ss->inCheck   = pos.checkers();
+     ss->moveCount = 0;
+@@ -1236,7 +1240,7 @@
+                   &sharedHistory, ss->ply);
+ 
+     value = bestValue;
+-
++    oscD0 = depth;
+     int moveCount = 0;
+ 
+     // Step 14. Loop through all legal moves until no moves remain
+@@ -1554,6 +1558,7 @@
+ 
+         // Step 21. Undo move
+         undo_move(pos, move);
++        if (move == ttData.move) oscTtRes = value;
+ 
+         assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
+ 
+@@ -1699,6 +1704,16 @@
+ 
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
++    oscMc = moveCount;
++    if (!excludedMove && !rootNode && oscD0 >= 2 && (posKey >> 40) % 16 == 0 && !is_decisive(oscBeta))
++    {
++        if (!gF) gF = fopen(getenv("OSCLOG"), "w");
++        fprintf(gF, "%d;%llu;%llu;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;%llu;%s\n", gId, (unsigned long long) nodes,
++          (unsigned long long) posKey, oscD0, int(depth), ss->ply, int(PvNode), int(cutNode), (ss - 1)->moveCount, oscRed,
++          int(ttData.move.raw()), int(ttData.depth), int(ttData.bound), int(ttData.value), int(oscTtRes), int(oscBeta),
++          int(bestMove.raw()), int(bestValue), oscMc, ss->inCheck ? int(VALUE_NONE) : int(ss->staticEval),
++          (unsigned long long)(nodes - oscN0), pos.fen().c_str());
++    }
+     if (!excludedMove && !(rootNode && pvIdx))
+         ttWriter.write(posKey, value_to_tt(bestValue, ss->ply), ss->ttPv,
+                        bestValue >= beta    ? BOUND_LOWER
