@@ -37,6 +37,8 @@ So the lost Elo of near-bound caution is not explained by those errors being che
 4 threads, 100000 nodes in total: +1.0 +- 6.5 (3000). Fishtest at 60+0.6: 8 threads +18.7 +- 2.2, 1 thread -8.4 +- 2.4.
 
 ## Round 3, fixed in advance: does switching between separately trained networks help by itself?
+**CANCELLED before any result was read:** the benefit of switching is already established by others. The plan is kept for the record.
+
 `net_setup.sh`, `nets.sh`. v13 switches between eight networks only from 4 threads up. Here it does so at 1 thread (2048 nodes per
 network, 40000 nodes per move) and plays v13 with one single network I, for I = 1..8, the same time for each.
 * The mean of the eight results is the gain from diversity, whatever the strength of the single networks. Success = lower 95% limit > 0.
@@ -52,3 +54,10 @@ cannot be confirmed with the games available here. This departs from the plan ab
 160000 nodes, 1 thread, both halves: -5.5 +- 6.9 (2400 games).
 v13's private per-thread bound table (only from 4 threads up), on vs off, 4 threads, 100000 nodes in total: +13.6 +- 11.2 (994 games);
 selects only, a confirmation on a new seed is running.
+
+## Round 4, fixed in advance: the reverse of the near-bound caution (`round4.sh`)
+Demanding more near the bound lost about 5.7 Elo in both rounds, once at the TT cutoff and once in the stored depth. Does demanding less gain?
+* Rule A `sNear=-1`: a result within 20 of the bound is stored one ply deeper. Rule B `cTtRev=20`: a TT value within 20 of beta may cut off
+  with one ply less depth. Each plays master at 40000 nodes, workers 1-4 rule A, 5-8 rule B, on seeds not used before.
+* Two rules are tested, so success = lower 97.5% limit (2.24 standard errors) above 0 on all games of a rule. No other selection.
+* A success then needs a real-clock match. If both lose or stay near 0, master is at the optimum of this axis and the axis is closed.
