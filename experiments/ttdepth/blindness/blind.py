@@ -2,7 +2,10 @@
 A: 4 perturbed searches of N nodes. If they disagree, each candidate is judged alone with 4N nodes.
 B: one new perturbed search of 8N nodes: how often does an unselected search find the winner?
 C: the first A search that missed it goes on to 8N nodes.   Engine prints raw scores and P1 lines."""
+ARMS_DOC='''ARMS=1: rebuild the stuck state at N nodes, erase part of it, search 4N more; best move after 1N,2N,4N more
+U: never interrupted  K: stopped, nothing erased  T: table erased  H: histories erased  A: both erased'''
 import subprocess,random,sys,json,time,re,os
+ARMS=os.environ.get('ARMS')=='1'
 SYS=os.environ.get('SYS')=='1'   # only look for moves that all four searches miss
 E,BOOK,N,T,SEED,OUT=sys.argv[1],sys.argv[2],int(float(sys.argv[3])),float(sys.argv[4]),int(sys.argv[5]),sys.argv[6]
 GAP=25;random.seed(SEED);L=open(BOOK).read().splitlines();o=open(OUT,'a')
@@ -56,7 +59,7 @@ while time.time()-t0<T:
     if not ok:continue
     np_+=1;rec=dict(seed=SEED,N=N,pos=pos,A=A);c=sorted(set(A));sysm=False
     if SYS and len(c)>1:continue
-    if len(c)==1 and (SYS or random.random()<0.2):   # everyone agrees: look for something all of them miss
+    if len(c)==1 and (SYS or not ARMS and random.random()<0.2):   # everyone agrees: look for something all of them miss
         w(pos);w('go perft 1');mv=[]
         for l in p.stdout:
             if l.startswith('Nodes searched'):break
@@ -76,7 +79,15 @@ while time.time()-t0<T:
                 if None in U or U[0]-U[1]<GAP:g=A[0]
             rec['good']=g
             miss=[i for i,m in enumerate(A) if m!=g]
-            if miss:
+            if miss and ARMS:
+                pr=PA[miss[0]];rec['wrong']=A[miss[0]];R={}
+                _,s,_,_=fresh(pos,pr,5*N);R['U']=[at(s,j*N) for j in (2,3,5)]
+                for a,cl in dict(K=[],T=['TT'],H=['Histories'],A=['TT','Histories']).items():
+                    fresh(pos,pr,N)
+                    for x in cl:w('setoption name Clear '+x)
+                    w(pos);_,s,_,_=go(f'go nodes {4*N}');R[a]=[at(s,j*N) for j in (1,2,4)]
+                rec['arms']=R
+            elif miss:
                 _,s,p1,_=fresh(pos,rf(),8*N);rec['B']=[at(s,j*N) for j in (1,2,3,4,6,8)]
                 _,s,p1,_=fresh(pos,PA[miss[0]],8*N);rec['C']=[at(s,j*N) for j in (1,2,3,4,6,8)]
                 rec['wrong']=A[miss[0]];rec['p1']=refut(p1,N,g,A[miss[0]])

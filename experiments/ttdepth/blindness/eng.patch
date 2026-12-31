@@ -40,3 +40,26 @@
      else if (std::abs(v) <= VALUE_TB)
      {
          auto distance = VALUE_TB - std::abs(v);
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -99,6 +99,20 @@
+       }));
+ 
+     options.add(  //
++      "Clear TT", Option([this](const Option&) {
++          wait_for_search_finished();
++          tt.clear(threads);
++          return std::nullopt;
++      }));
++
++    options.add(  //
++      "Clear Histories", Option([this](const Option&) {
++          wait_for_search_finished();
++          threads.clear();
++          return std::nullopt;
++      }));
++
++    options.add(  //
+       "Ponder", Option(false));
+ 
+     options.add(  //
