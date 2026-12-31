@@ -20,3 +20,8 @@ The audit shows depth alone predicts badly whether a finished node's result is r
 * The best combination predicted by the main effects, together with any round 1 factor that qualified, then plays a
   confirmation on new seeds at 40000 and at 160000 nodes. Only the confirmation counts.
 * Round 1 (20000 nodes) cannot reject an idea: changes that scale well may lose at short time control.
+
+## Round 1 result (20000 nodes, 84600 games, `design.py fit results/round1_20k.txt`)
+Effects in Elo, all +- 2.8: LMR term -0.6, contested reduced child +1 ply +0.4, settled reduced child -1 ply +1.2,
+contested TT cutoff +1 depth **-5.6**, settled TT cutoff -1 depth +0.9, near-miss re-search **-17.4**, dummy +0.2.
+No factor reaches the +1.5 SE (about +2.1) needed to qualify, so none goes into the confirmation.
