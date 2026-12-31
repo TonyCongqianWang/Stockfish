@@ -32,5 +32,6 @@ full rule -2.8 [-5.6, -0.1], one ply shallower -1.0 [-3.9, 2.0], switched only -
 | switched only (`rvMask=4`) | 20k+100k | -1.7 +- 3.0 | 17600 |
 | ttMove only, control (`rvMask=1`) | 20k | -17.1 +- 4.2 | 9200 |
 | `rvMask=6` within 30 units of alpha (`rvGap=30`) | 20k | -19.5 +- 8.9 | 2000 |
+| every kind within 10 units of alpha (`rvMask=31 rvGap=10`) | 20k | -20.9 +- 5.5 | 5200 |
 
 No version gains.
