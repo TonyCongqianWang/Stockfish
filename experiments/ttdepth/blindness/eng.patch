@@ -1,0 +1,42 @@
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -867,6 +867,7 @@
+     SearchedList capturesSearched;
+     SearchedList quietsSearched;
+ 
++    const Value oscBeta = beta; Value oscTtRes = VALUE_NONE;
+     // Step 1. Initialize node
+     ss->inCheck   = pos.checkers();
+     ss->moveCount = 0;
+@@ -1554,6 +1555,7 @@
+ 
+         // Step 21. Undo move
+         undo_move(pos, move);
++        if (move == ttData.move) oscTtRes = value;
+ 
+         assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
+ 
+@@ -1699,6 +1701,12 @@
+ 
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
++    // Every completed search of the position after a root move
++    if (ss->ply == 1 && !excludedMove && depth >= 6)
++        sync_cout << "info string P1 " << u64(nodes) << ' ' << UCIEngine::move((ss - 1)->currentMove, pos.is_chess960())
++                  << ' ' << depth << ' ' << int(PvNode) << ' ' << int(ttData.move.raw()) << ' ' << int(ttData.depth) << ' '
++                  << int(ttData.value) << ' ' << int(oscTtRes) << ' ' << int(oscBeta) << ' ' << int(bestMove.raw()) << ' '
++                  << int(bestValue) << sync_endl;
+     if (!excludedMove && !(rootNode && pvIdx))
+         ttWriter.write(posKey, value_to_tt(bestValue, ss->ply), ss->ttPv,
+                        bestValue >= beta    ? BOUND_LOWER
+--- a/src/score.cpp
++++ b/src/score.cpp
+@@ -30,7 +30,7 @@
+     assert(-VALUE_INFINITE < v && v < VALUE_INFINITE);
+ 
+     if (!is_decisive(v))
+-        score = InternalUnits{UCIEngine::to_cp(v, pos)};
++        score = InternalUnits{int(v)};
+     else if (std::abs(v) <= VALUE_TB)
+     {
+         auto distance = VALUE_TB - std::abs(v);
