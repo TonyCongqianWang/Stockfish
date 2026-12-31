@@ -25,3 +25,9 @@ The audit shows depth alone predicts badly whether a finished node's result is r
 Effects in Elo, all +- 2.8: LMR term -0.6, contested reduced child +1 ply +0.4, settled reduced child -1 ply +1.2,
 contested TT cutoff +1 depth **-5.6**, settled TT cutoff -1 depth +0.9, near-miss re-search **-17.4**, dummy +0.2.
 No factor reaches the +1.5 SE (about +2.1) needed to qualify, so none goes into the confirmation.
+
+## Are contested errors cheap? No (`audit/regret.py`, `audit/instrument_size.patch`)
+Error size measured by re-searching corrected errors against bounds shifted by 10/30/100 (59756 decisions, 1948 errors;
+SF_SIZE=1 SF_KM=63488 SF_MIND=4 SF_T=150 SF_LV=1, 100000 nodes). Settled errors are somewhat larger, but expected loss (error rate x size)
+is still highest near the bound for LMR, TT cutoffs and fail-low nodes and flat for fail-high nodes.
+So the lost Elo of near-bound caution is not explained by those errors being cheap.
