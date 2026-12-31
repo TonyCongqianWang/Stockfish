@@ -16,6 +16,7 @@ else:
         n = sum(p); m = sum(i * c for i, c in enumerate(p)) / 4 / n; mu[r] = -400 * math.log10(1 / m - 1)
         v[r] = sum(c * (i / 4 - m) ** 2 for i, c in enumerate(p)) / n / n * (K / 4 / (m * (1 - m))) ** 2
         print(f"run {r}: games {2*n:6d} elo {mu[r]:+.2f} +- {1.96*math.sqrt(v[r]):.2f}   {' '.join(opts(r))}")
+    mu.setdefault(0, 0.0); v.setdefault(0, 0.0)  # row 0 is master itself, so it is not played
     if len(mu) == 8:
         e = 1.96 * math.sqrt(sum(v.values())) / 4
         for j in range(4): print(f"{NAMES[j]:34s} effect {sum(ROWS[r][j]*mu[r] for r in range(8))/4:+.2f} +- {e:.2f}")

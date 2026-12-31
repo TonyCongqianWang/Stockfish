@@ -2,12 +2,12 @@
 import subprocess, sys, os, re, math, time
 W = os.environ.get("W", os.path.expanduser("~/certx"))
 name, opts, nodes, mins, seed = sys.argv[1], sys.argv[2].split(), sys.argv[3], float(sys.argv[4]), int(sys.argv[5])
-sf = W + "/sf/src/stockfish"
+sf = os.environ.get("NEW", W + "/sf/src/stockfish"); base = os.environ.get("BASE", W + "/sf/src/stockfish")
 t0 = time.time(); tot = [0] * 5; chunk = 0; bad = 0; size = int(os.environ.get("CHUNK", 600)); last = 0
 while time.time() - t0 + last < mins * 60:
     t = time.time()
     cmd = [W + "/fc/fastchess", "-engine", "cmd=" + sf, "name=new"] + ["option." + o for o in opts] + [
-        "-engine", "cmd=" + sf, "name=base", "-each", *(["tc=" + nodes, "timemargin=50"] if "+" in nodes else ["tc=inf", "nodes=" + nodes]), "option.Hash=16", "option.Threads=1",
+        "-engine", "cmd=" + base, "name=base", "-each", *(["tc=" + nodes, "timemargin=50"] if "+" in nodes else ["tc=inf", "nodes=" + nodes]), "option.Hash=16", "option.Threads=1",
         "-openings", f"file={W}/UHO_Lichess_4852_v1.epd", "format=epd", "order=random", "-srand", str(seed * 1000 + chunk),
         "-rounds", str(size // 2), "-games", "2", "-repeat", "-concurrency", "4", "-draw", "movenumber=34", "movecount=8",
         "score=20", "-resign", "movecount=3", "score=600", "-ratinginterval", "0", "-report", "penta=true"]
