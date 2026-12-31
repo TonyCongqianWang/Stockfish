@@ -42,3 +42,13 @@ network, 40000 nodes per move) and plays v13 with one single network I, for I = 
 * The mean of the eight results is the gain from diversity, whatever the strength of the single networks. Success = lower 95% limit > 0.
 * The result against the best single network says whether it would be useful in practice (selection makes the best one look too good).
 * Fixed nodes ignore the cost of changing networks (cache), so a success needs a real-clock match before it means anything for play.
+
+## Round 2 result (40000 nodes, 74400 games, `design2.py fit results/round2_40k.txt`)
+Effects in Elo, all +- 2.3: contradicts TT entry -2 plies: -1.3; unexpected node type -1: -0.3; margin < 20 -1: **-5.7**; margin >= 100 +1: +1.0.
+No interaction. The best predicted combination is "margin >= 100: +1" alone. It is NOT sent to the confirmation: a gain of about 1 Elo
+cannot be confirmed with the games available here. This departs from the plan above, which would have played it.
+
+## Bundle, finished
+160000 nodes, 1 thread, both halves: -5.5 +- 6.9 (2400 games).
+v13's private per-thread bound table (only from 4 threads up), on vs off, 4 threads, 100000 nodes in total: +13.6 +- 11.2 (994 games);
+selects only, a confirmation on a new seed is running.
