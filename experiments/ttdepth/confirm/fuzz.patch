@@ -1,0 +1,228 @@
+diff --git a/src/search.cpp b/src/search.cpp
+index 8580aa3..95ea222 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -828,6 +828,30 @@ void Search::Worker::clear() {
+ }
+ 
+ 
++// rsGap: at non-PV nodes trust a reduced fail high if the re-search would add at most rsGap plies; 0 = master.
++// fuzz: seed for changing 43 nearby constants by up to fuzzPct percent each; 0 = master's values.
++constexpr int FZN = 43;
++constexpr int FZB[FZN] = {3188, 986, 889, 834, 933, 696, 70, 4267, 1031, 1057, 257, 1061, 1154, 1909, 429, 268, 286, 58, 8, 1305, 1244, 5114, 5309, 532, 958, 193, 961, 339, 45, 87, 20, 2790, 316, 46, 368, 234, 238, 173, 4346, 112, 86, 152, 25};
++int FZ[FZN] = {3188, 986, 889, 834, 933, 696, 70, 4267, 1031, 1057, 257, 1061, 1154, 1909, 429, 268, 286, 58, 8, 1305, 1244, 5114, 5309, 532, 958, 193, 961, 339, 45, 87, 20, 2790, 316, 46, 368, 234, 238, 173, 4346, 112, 86, 152, 25};
++int rsGap = 0, fuzz = 0, fuzzPct = 15;
++
++void set_fuzz() {
++    u64 x = u64(fuzz) * 0x9E3779B97F4A7C15ULL;
++    for (int i = 0; i < FZN; ++i)
++    {
++        u64 z = (x += 0x9E3779B97F4A7C15ULL);
++        z     = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
++        z     = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
++        z ^= z >> 31;
++        const double u = double(z >> 11) / double(1ULL << 53) * 2 - 1;  // uniform in [-1, 1)
++        FZ[i]          = fuzz ? int(std::lround(FZB[i] * (1 + u * fuzzPct / 100.0))) : FZB[i];
++    }
++}
++
++TUNE(SetRange(0, 300), rsGap);
++TUNE(SetRange(0, 1000000000), fuzz, set_fuzz);
++TUNE(SetRange(0, 100), fuzzPct, set_fuzz);
++
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -1098,7 +1122,7 @@ Value Search::Worker::search(
+ 
+     // Step 8. Razoring
+     // If eval is really low, skip search entirely and return the qsearch value
+-    if (allNode && eval < alpha - 339 * depth && !seekMate)
++    if (allNode && eval < alpha - FZ[27] * depth && !seekMate)
+         return qsearch<NonPV>(pos, ss, alpha, beta);
+ 
+     // Step 9. Futility pruning: child node
+@@ -1106,11 +1130,11 @@ Value Search::Worker::search(
+     if (!ss->ttPv && depth < (seekMate ? 6 : 19) && eval >= beta && (!ttData.move || ttCapture)
+         && !is_loss(beta) && !is_win(eval))
+     {
+-        Value futilityMult = std::min(45 + depth * 4, 87);
+-        futilityMult -= 20 * !ss->ttHit;
++        Value futilityMult = std::min(FZ[28] + depth * 4, FZ[29]);
++        futilityMult -= FZ[30] * !ss->ttHit;
+ 
+         Value futilityMargin = futilityMult * depth
+-                             - (2790 * improving + 316 * opponentWorsening) * futilityMult / 1024
++                             - (FZ[31] * improving + FZ[32] * opponentWorsening) * futilityMult / 1024
+                              + std::abs(correctionValue) / 187260;
+ 
+         if (eval - futilityMargin >= beta)
+@@ -1119,7 +1143,7 @@ Value Search::Worker::search(
+ 
+     // Step 10. Null move search with verification search
+     if (cutNode
+-        && ss->staticEval + 50 * ss->priorNMPFailHigh >= beta - 14 * depth - 46 * improving + 368
++        && ss->staticEval + 50 * ss->priorNMPFailHigh >= beta - 14 * depth - FZ[33] * improving + FZ[34]
+         && !excludedMove && pos.non_pawn_material(us) && ss->ply >= nmpMinPly && beta >= -2028)
+     {
+         assert((ss - 1)->currentMove != Move::null());
+@@ -1274,12 +1298,12 @@ moves_loop:  // When in check, search starts here
+ 
+         // Decrease reduction for PvNodes
+         if (PvNode)
+-            r -= 532;
++            r -= FZ[23];
+ 
+         // Increase reduction for ttPv nodes
+         // (*Scaler) Larger values scale well.
+         if (ss->ttPv)
+-            r += 958;
++            r += FZ[24];
+ 
+         // Step 15. Pruning at shallow depths.
+         // Depth conditions are important for mate finding.
+@@ -1302,7 +1326,7 @@ moves_loop:  // When in check, search starts here
+                 // Futility pruning for captures
+                 if (!givesCheck && lmrDepth < 8)
+                 {
+-                    Value futilityValue = ss->staticEval + 234 + 238 * lmrDepth
++                    Value futilityValue = ss->staticEval + FZ[35] + FZ[36] * lmrDepth
+                                         + PieceValue[capturedPiece] + 117 * captHist / 1024;
+ 
+                     if (futilityValue <= alpha)
+@@ -1311,7 +1335,7 @@ moves_loop:  // When in check, search starts here
+ 
+                 // SEE based pruning for captures and checks.
+                 // Avoid pruning sacrifices of our last piece for stalemate.
+-                int margin = 173 * depth + captHist * 33 / 1024;
++                int margin = FZ[37] * depth + captHist * 33 / 1024;
+                 if ((alpha >= VALUE_DRAW || pos.non_pawn_material(us) != PieceValue[movedPiece])
+                     && !pos.see_ge(move, -margin))
+                     continue;
+@@ -1324,7 +1348,7 @@ moves_loop:  // When in check, search starts here
+                             / 1024;
+ 
+                 // Continuation history based pruning
+-                if (history < -4346 * depth)
++                if (history < -FZ[38] * depth)
+                     continue;
+ 
+                 history += 69 * mainHistory[us][move.raw()] / 32;
+@@ -1333,7 +1357,7 @@ moves_loop:  // When in check, search starts here
+                 lmrDepth += lmr_history(history, depth);
+ 
+                 Value futilityValue =
+-                  ss->staticEval + 112 * lmrDepth + 86 * (ss->staticEval > alpha) + 152;
++                  ss->staticEval + FZ[39] * lmrDepth + FZ[40] * (ss->staticEval > alpha) + FZ[41];
+ 
+                 // Futility pruning: parent node
+                 // (*Scaler): Generally, more frequent futility pruning scales well
+@@ -1347,7 +1371,7 @@ moves_loop:  // When in check, search starts here
+                 lmrDepth = std::max(lmrDepth, 0);
+ 
+                 // Prune moves with negative SEE
+-                if (!pos.see_ge(move, -25 * lmrDepth * lmrDepth))
++                if (!pos.see_ge(move, -FZ[42] * lmrDepth * lmrDepth))
+                     continue;
+             }
+         }
+@@ -1438,30 +1462,30 @@ moves_loop:  // When in check, search starts here
+         {
+             // Decrease reduction for PvNodes (*Scaler)
+             if (ss->ttPv)
+-                r -= 3188 + PvNode * 986 + (is_valid(ttData.value) && ttData.value > alpha) * 889
+-                   + (ttData.depth >= depth) * (834 + cutNode * 933);
++                r -= FZ[0] + PvNode * FZ[1] + (is_valid(ttData.value) && ttData.value > alpha) * FZ[2]
++                   + (ttData.depth >= depth) * (FZ[3] + cutNode * FZ[4]);
+ 
+             // Base reduction offset to compensate for other tweaks
+-            r += 696;
++            r += FZ[5];
+ 
+-            r -= moveCount * 70;
++            r -= moveCount * FZ[6];
+             r -= std::abs(correctionValue) / 25622;
+ 
+             // Increase reduction for cut nodes
+             if (cutNode)
+-                r += 4267 + 1031 * !ttData.move;
++                r += FZ[7] + FZ[8] * !ttData.move;
+ 
+             // Increase reduction if ttMove is a capture
+             if (ttCapture)
+-                r += 1057;
++                r += FZ[9];
+ 
+             // Increase reduction if next ply has a lot of fail high
+             if ((ss + 1)->cutoffCnt > 1)
+-                r += 257 + 1061 * ((ss + 1)->cutoffCnt > 2) + 1154 * allNode;
++                r += FZ[10] + FZ[11] * ((ss + 1)->cutoffCnt > 2) + FZ[12] * allNode;
+ 
+             // For first picked move (ttMove) reduce reduction
+             else if (move == ttData.move)
+-                r -= 1909;
++                r -= FZ[13];
+ 
+             if (capture)
+                 ss->statScore =
+@@ -1473,14 +1497,14 @@ moves_loop:  // When in check, search starts here
+                               / 1024;
+ 
+             // Decrease/increase reduction for moves with a good/bad history
+-            r -= ss->statScore * 429 / 4096;
++            r -= ss->statScore * FZ[14] / 4096;
+ 
+             if (!capture && alpha != -VALUE_INFINITE && !is_decisive(alpha))
+                 r += 3 * std::clamp(alpha - eval, -64, 96);
+ 
+             // Scale up reductions for expected ALL nodes
+             if (allNode)
+-                r += r * 268 / (256 * depth + 286);
++                r += r * FZ[15] / (256 * depth + FZ[16]);
+ 
+             // When seeking a mate, reduce non-checking moves more and checking moves less
+             if (seekMate && r > 0)
+@@ -1507,16 +1531,16 @@ moves_loop:  // When in check, search starts here
+             {
+                 // Adjust full-depth search based on LMR results - if the result was
+                 // good enough search deeper, if it was bad enough search shallower.
+-                const bool doDeeperSearch    = d < newDepth && value > bestValue + 58;
+-                const bool doShallowerSearch = value < bestValue + 8;
++                const bool doDeeperSearch    = d < newDepth && value > bestValue + FZ[17];
++                const bool doShallowerSearch = value < bestValue + FZ[18];
+ 
+                 newDepth += doDeeperSearch - doShallowerSearch;
+ 
+-                if (newDepth > d)
++                if (newDepth - d > (PvNode ? 0 : rsGap))
+                     value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
+ 
+                 // Post LMR continuation history updates
+-                update_continuation_histories(ss, movedPiece, move.to_sq(), 1305);
++                update_continuation_histories(ss, movedPiece, move.to_sq(), FZ[19]);
+             }
+         }
+ 
+@@ -1525,11 +1549,11 @@ moves_loop:  // When in check, search starts here
+         {
+             // Increase reduction if ttMove is not present
+             if (!ttData.move)
+-                r += 1244;
++                r += FZ[20];
+ 
+             // If expected reduction is high, we reduce search depth here
+             value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha,
+-                                   newDepth - (r > 5114) - (r > 5309 && newDepth > 2), !cutNode);
++                                   newDepth - (r > FZ[21]) - (r > FZ[22] && newDepth > 2), !cutNode);
+         }
+ 
+         // Step 20. For PV nodes only, do a full PV search on the first move
+@@ -1943,7 +1967,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
+ 
+ int Search::Worker::reduction(bool i, Depth d, int mn) const {
+     const unsigned reductionScale = reductions[d] * reductions[mn];
+-    return reductionScale + !i * reductionScale * 193 / 512 + 961;
++    return reductionScale + !i * reductionScale * FZ[25] / 512 + FZ[26];
+ }
+ 
+ // elapsed() returns the time elapsed since the search started. If the
