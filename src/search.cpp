@@ -1515,7 +1515,8 @@ moves_loop:  // When in check, search starts here
 
                 newDepth += doDeeperSearch - doShallowerSearch;
 
-                if (newDepth > d)
+                // At non-PV nodes, trust the fail high if this adds at most two plies
+                if (newDepth > d + 2 * !PvNode)
                     value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
 
                 // Post LMR continuation history updates
