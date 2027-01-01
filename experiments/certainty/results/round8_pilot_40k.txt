@@ -1,0 +1,22 @@
+R8-pilot [kStreak=3] nodes=40000 games=300 penta=[2, 37, 66, 44, 1] elo=5.79 +- 21.91 errors=0 t=304s
+R8-pilot [kStreak=3] nodes=40000 games=600 penta=[4, 72, 139, 82, 3] elo=4.63 +- 15.32 errors=0 t=598s
+R8-pilot [kStreak=3] nodes=40000 games=900 penta=[4, 97, 217, 126, 6] elo=12.75 +- 12.24 errors=0 t=891s
+R8-pilot [kStreak=3] nodes=40000 games=1200 penta=[4, 140, 283, 162, 11] elo=10.43 +- 10.78 errors=0 t=1188s
+R8-pilot [kStreak=3] nodes=40000 games=1500 penta=[5, 176, 369, 185, 15] elo=6.72 +- 9.53 errors=0 t=1491s
+R8-pilot [kStreak=3] nodes=40000 games=1800 penta=[7, 205, 442, 230, 16] elo=8.30 +- 8.67 errors=0 t=1795s
+R8-pilot [kStreak=3] nodes=40000 games=2100 penta=[7, 241, 518, 266, 18] elo=7.78 +- 7.98 errors=0 t=2114s
+R8-pilot [kStreak=3] nodes=40000 games=2400 penta=[7, 278, 591, 304, 20] elo=7.53 +- 7.45 errors=0 t=2435s
+R8-pilot [kStreak=3] nodes=40000 games=2700 penta=[8, 316, 663, 339, 24] elo=7.08 +- 7.05 errors=0 t=2749s
+R8-pilot [kStreak=3] nodes=40000 games=3000 penta=[10, 344, 743, 378, 25] elo=7.41 +- 6.66 errors=0 t=3061s
+R8-pilot [kStreak=3] nodes=40000 games=3300 penta=[11, 381, 807, 423, 28] elo=8.00 +- 6.39 errors=0 t=3364s
+R8-pilot [kStreak=3] nodes=40000 games=3600 penta=[16, 417, 884, 454, 29] elo=6.08 +- 6.13 errors=0 t=3671s
+R8-pilot [kStreak=3] nodes=40000 games=3900 penta=[16, 442, 957, 501, 34] elo=8.46 +- 5.90 errors=0 t=3984s
+R8-pilot [kStreak=3] nodes=40000 games=4200 penta=[21, 469, 1045, 529, 36] elo=7.45 +- 5.67 errors=0 t=4290s
+R8-pilot [kStreak=3] nodes=40000 games=4500 penta=[25, 497, 1117, 572, 39] elo=7.95 +- 5.50 errors=0 t=4597s
+R8-pilot [kStreak=3] nodes=40000 games=4800 penta=[28, 533, 1177, 621, 41] elo=8.25 +- 5.36 errors=0 t=4896s
+R8-pilot [kStreak=3] nodes=40000 games=5100 penta=[30, 562, 1251, 661, 46] elo=8.93 +- 5.21 errors=0 t=5198s
+R8-pilot [kStreak=3] nodes=40000 games=5400 penta=[33, 597, 1323, 697, 50] elo=8.62 +- 5.08 errors=0 t=5499s
+R8-pilot [kStreak=3] nodes=40000 games=5700 penta=[34, 636, 1398, 727, 55] elo=8.11 +- 4.95 errors=0 t=5798s
+R8-pilot [kStreak=3] nodes=40000 games=6000 penta=[36, 674, 1469, 765, 56] elo=7.59 +- 4.82 errors=0 t=6104s
+R8-pilot [kStreak=3] nodes=40000 games=6300 penta=[38, 703, 1540, 807, 62] elo=8.38 +- 4.72 errors=0 t=6401s
+

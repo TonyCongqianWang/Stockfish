@@ -110,3 +110,5 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
 * Fixed in advance. Pilot: `kStreak=3` vs the same binary with the rule off, 40000 nodes, one machine, about 5000 games. It only detects a clear loss:
   if the 95% interval is entirely below 0 the rule is dropped. It cannot show a gain. Because rule B misled at fixed nodes, the verdict is a real-clock
   match at 5+0.05 on new seeds, success = lower 95% limit above 0.
+* Pilot result: 6300 games, pentanomial [38, 703, 1540, 807, 62], +8.4 +- 4.7. Not dropped. By the rule above this is not evidence of a gain on the clock:
+  the speed cost (-1.6% +- 0.7%) is not counted at fixed nodes, and rule B's +4.8 here became -0.6.
