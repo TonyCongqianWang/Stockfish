@@ -81,3 +81,13 @@ Rule B gained +4.8 at 40000 fixed nodes but not at 5+0.05. Its speed per node co
 -0.6 +- 2.2 Elo (22400 games) against +4.8 +- 1.8 at 40000 fixed nodes; the difference, 5.4 +- 2.8, is not noise. Not for fishtest.
 At this clock the engine searches about 126000 nodes per move on average (median 85000; 1990 moves, one test machine), two to three times round 4.
 Worker 3's last 1400 games ran on another CPU with rebuilt engines (same build for both sides).
+
+## Round 6 result (160000 nodes, `results/round6_160k.txt`): the gain shrinks
+Rule B +1.8 +- 2.3 (22200 games). The interval lies below +4.8, so by the reading above nodes are (part of) the cause. The direct difference to
+40000 nodes is 3.1 +- 2.9 (2.1 standard errors), so this is supported, not certain. Real clock minus 160000 nodes: -2.4 +- 3.2, no clear clock effect.
+
+## Round 7, fixed in advance: does caution near the bound get better with more nodes?
+The mirror of rule B, `cTtLo=20` (a TT value within 20 of beta needs one ply MORE to cut off), lost 5.6 +- 2.8 at 20000 nodes. `round7.sh` plays it alone
+at 160000 nodes on new seeds.
+* 95% interval entirely above -5.6 = caution gets better with nodes, as the scaling idea predicts. Otherwise the prediction fails.
+* Only if the interval also reaches above 0 is a long time control test worth proposing. It is not a gain unless the lower limit is above 0.
