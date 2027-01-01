@@ -98,3 +98,15 @@ at 160000 nodes on new seeds.
 No rule here is ready for fishtest. The audit's certainty estimate predicts which decisions are wrong, but no way of spending search by it gained
 on a real clock. Trusting results near the bound more gains at 40000 nodes and fades with more nodes. Open prediction: the opposite, caution near the
 bound (`cTtLo=20`), gets better with more nodes and might pay at long time controls. Evidence for it is indirect.
+
+## Round 8: certainty as a TT cutoff rule, by confirmation instead of distance from the bound (`confirm.patch`, `gap/`)
+Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches anyway, so the search itself tells whether the entry was right
+(`instrument_gap.patch`, 300 positions, 40000 and 640000 nodes).
+* Distance from the bound does not help: far entries are right, but re-searching them costs next to nothing.
+* Confirmation does: at depth 13+, short by 2, entries were wrong 2.6% of the time after 3+ confirmations in a row, 10.6% with none. Error weighted by nodes
+  falls with search size (16.6% -> 11.1%), rule B's stays (24.8% -> 22.0%).
+* Rule: a position whose last 4 stored results had the same bound type may cut off up to 2 plies short (`kStreak=3 kGap=2`), 32768-entry table per thread.
+  Nodes to depth 15: -8.1% +- 6.7%; depth 11: -3.9% +- 7.1%.
+* Fixed in advance. Pilot: `kStreak=3` vs the same binary with the rule off, 40000 nodes, one machine, about 5000 games. It only detects a clear loss:
+  if the 95% interval is entirely below 0 the rule is dropped. It cannot show a gain. Because rule B misled at fixed nodes, the verdict is a real-clock
+  match at 5+0.05 on new seeds, success = lower 95% limit above 0.

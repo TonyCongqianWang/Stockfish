@@ -1,0 +1,164 @@
+--- a/src/search.cpp	2026-12-26 18:52:31.000000000 +0000
++++ b/src/search.cpp	2027-01-01 03:56:44.860382753 +0000
+@@ -17,6 +17,9 @@
+ */
+ 
+ #include "search.h"
++#include <cstdio>
++#include <cstdlib>
++#include <vector>
+ 
+ #include <algorithm>
+ #include <array>
+@@ -828,6 +831,29 @@
+ }
+ 
+ 
++namespace gaplog {
++const bool on = std::getenv("GAPLOG") != nullptr;
++const unsigned sample = std::getenv("GAPSAMPLE") ? std::atoi(std::getenv("GAPSAMPLE")) : 1;
++FILE* f = on ? std::fopen(std::getenv("GAPLOG"), "a") : nullptr;
++struct H { u64 k; i16 v, pv; i16 d, pd; i16 streak; u8 b; };
++const int minD = std::getenv("GAPMIN") ? std::atoi(std::getenv("GAPMIN")) : 0;
++std::vector<H> tab(on ? usize(1) << (std::getenv("GAPBITS") ? std::atoi(std::getenv("GAPBITS")) : 20) : 1);
++const H* find(u64 k) { const H& h = tab[(k >> 8) & (tab.size() - 1)]; return h.k == k ? &h : nullptr; }
++// called at every TT write of a search result
++void put(u64 k, int v, int d, int b) {
++    H& h = tab[(k >> 8) & (tab.size() - 1)];
++    if (h.k != k) h = H{k, i16(v), 0, i16(d), 0, 0, u8(b)};
++    else { h.streak = h.b == b ? i16(h.streak + 1) : i16(0); h.pv = h.v; h.pd = h.d; h.v = i16(v); h.d = i16(d); h.b = u8(b); }
++}
++struct R { bool use = false; int g, high, len; u64 n0; char s[200]; };
++Value rec(R& r, Value v, Value beta, u64 n) {
++    if (r.use) std::fprintf(f, "%s %d %llu\n", r.s, int((v >= beta) == bool(r.high)), (unsigned long long) (n - r.n0));
++    return v;
++}
++unsigned dummy;
++}
++static unsigned rnd = 0;
++
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -1044,6 +1070,31 @@
+         }
+     }
+ 
++    // GAP: a TT entry that would cut off if it were 1..4 plies deeper; the search below tells whether it was right
++    gaplog::R gr;
++    if (gaplog::on && !PvNode && !excludedMove && is_valid(ttData.value) && !is_decisive(ttData.value) && !is_decisive(beta)
++        && (ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER)) && ttData.depth > 0
++        && (cutNode == (ttData.value >= beta) || depth > 4) && pos.rule50_count() < 96)
++    {
++        const int g = depth - (ttData.value <= beta) + 1 - ttData.depth;
++        if (g >= 1 && g <= 4 && (rnd++ * 2654435761u >> 16) % gaplog::sample == 0)
++        {
++            gr.use = true; gr.g = g; gr.high = ttData.value >= beta; gr.n0 = nodes;
++            const auto* h = gaplog::find(posKey);
++            int childOk = -1;
++            if (ttData.move && pos.legal(ttData.move)) {
++                pos.do_move(ttData.move); auto [a1, a2, a3] = tt.probe(pos.key()); pos.undo_move(ttData.move);
++                childOk = !is_valid(a2.value) ? -1 : (ttData.value >= beta) == (-a2.value >= beta);
++            }
++            const int sg = gr.high ? 1 : -1;
++            gr.len = std::snprintf(gr.s, sizeof gr.s, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", g, int(depth), gr.high,
++              std::abs(ttData.value - beta), ss->inCheck ? 9999 : sg * (ss->staticEval - beta), int(cutNode == gr.high), 
++              ttData.move ? 1 + int(ttCapture) : 0, childOk, int(ss->ttPv), std::abs(correctionValue) / 131072, int(improving), priorReduction,
++              h ? h->streak : -1, h && h->pd ? std::abs(h->v - h->pv) : -1, h && h->pd ? h->d - h->pd : -1, pos.count<ALL_PIECES>());
++        }
++    }
++#define GAPREC(x) gaplog::rec(gr, (x), beta, nodes)
++
+     // Step 7. Tablebases probe
+     if (!rootNode && !excludedMove && can_probe_tablebase(pos, depth, tbConfig))
+     {
+@@ -1066,7 +1117,7 @@
+                                std::min(MAX_PLY - 1, depth + 6), Move::none(), unadjustedStaticEval,
+                                tt.generation());
+ 
+-                return tbValue;
++                return GAPREC(tbValue);
+             }
+ 
+             if (PvNode)
+@@ -1099,7 +1150,7 @@
+     // Step 8. Razoring
+     // If eval is really low, skip search entirely and return the qsearch value
+     if (allNode && eval < alpha - 339 * depth && !seekMate)
+-        return qsearch<NonPV>(pos, ss, alpha, beta);
++        return GAPREC(qsearch<NonPV>(pos, ss, alpha, beta));
+ 
+     // Step 9. Futility pruning: child node
+     // The depth condition is important for mate finding. It should NOT be tuned.
+@@ -1114,7 +1165,7 @@
+                              + std::abs(correctionValue) / 187260;
+ 
+         if (eval - futilityMargin >= beta)
+-            return (702 * beta + 322 * eval) / 1024;
++            return GAPREC((702 * beta + 322 * eval) / 1024);
+     }
+ 
+     // Step 10. Null move search with verification search
+@@ -1141,7 +1192,7 @@
+             if (nmpMinPly || depth < 16)
+             {
+                 ++ss->priorNMPFailHigh;
+-                return nullValue;
++                return GAPREC(nullValue);
+             }
+ 
+             // Recursive verification is not allowed
+@@ -1158,7 +1209,7 @@
+             if (v >= beta)
+             {
+                 ++ss->priorNMPFailHigh;
+-                return nullValue;
++                return GAPREC(nullValue);
+             }
+         }
+         // If the null move search only just failed low, a real move is likely
+@@ -1214,7 +1265,7 @@
+                                probCutDepth + 1, move, unadjustedStaticEval, tt.generation());
+ 
+                 if (!is_decisive(value))
+-                    return value - (probCutBeta - beta);
++                    return GAPREC(value - (probCutBeta - beta));
+             }
+         }
+     }
+@@ -1225,7 +1276,7 @@
+     probCutBeta = beta + 404;
+     if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
+         && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value) && !seekMate)
+-        return probCutBeta;
++        return GAPREC(probCutBeta);
+ 
+     const PieceToHistory* contHist[] = {
+       (ss - 1)->continuationHistory, (ss - 2)->continuationHistory, (ss - 3)->continuationHistory,
+@@ -1408,7 +1459,7 @@
+                     update_correction_history(pos, ss, *this, 1098 * bonus / 1024);
+                 }
+ 
+-                return value;
++                return GAPREC(value);
+             }
+ 
+             // Negative extensions
+@@ -1699,6 +1750,8 @@
+ 
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
++    if (gaplog::on && depth >= gaplog::minD && !excludedMove && !(rootNode && pvIdx))
++        gaplog::put(posKey, bestValue, depth, bestValue >= beta);
+     if (!excludedMove && !(rootNode && pvIdx))
+         ttWriter.write(posKey, value_to_tt(bestValue, ss->ply), ss->ttPv,
+                        bestValue >= beta    ? BOUND_LOWER
+@@ -1720,7 +1773,7 @@
+ 
+     // The search is now complete
+     assert(-VALUE_INFINITE < bestValue && bestValue < VALUE_INFINITE);
+-    return bestValue;
++    return GAPREC(bestValue);
+ }
+ 
+ 
