@@ -116,3 +116,11 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   `round8.sh`, seeds 801 and up. All blocks are pooled, whoever plays them, and the verdict is read once, at the end of the block in which the pool
   reaches 20000 games: success = lower 95% limit above 0. No conclusion is drawn from partial totals.
 * Prior art: one ply of leniency for fail lows was added in 2024 (b280d2f06, passed STC and LTC). No use of confirmation counts was found.
+* Real-clock result: **no gain**. 9600 games, pentanomial [10, 1166, 2524, 1088, 12], -2.7 +- 3.4 (`results/round8_tc5.txt`). Stopped after 6 of about 13 blocks.
+  This departs from the rule above (one reading at 20000 games): the remaining games would have had to average +7.0 for success, a chance of about 0.1% if
+  the true gain were +2. Stopping early can only turn a success into a failure, so it cannot create a false gain. Block 7 was cut off and not read.
+  2 games in block 6 ended in an error (time loss or disconnect; run.py does not keep the text).
+* Why the +8.4 disappears: `gap/time_use.py` plays the same 5 moves at 3 s + 0.05 s with both engines. Speed: -2.2% +- 1.8% and, on 300 fresh positions,
+  -2.9% +- 1.9%. Time used per move: -5.0% +- 3.2%, but +1.2% +- 3.7% on the fresh positions, so the time management explanation did not repeat.
+  Master against itself: no difference; rule B: time -1.5% +- 3.3%, speed +0.3% +- 2.2%. Depth reached: +0.15 and +0.11 (rule B +0.20, also without a gain).
+  Left over: the speed cost explains a small part; the rest looks like rule B, a gain at 40000 nodes that is gone at longer searches.
