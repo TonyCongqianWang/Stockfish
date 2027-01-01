@@ -16,7 +16,7 @@ Elo against master, 95% intervals, pooled. "Replays" leaves out the first run, w
 
 N=2, everything except the run that selected it: **+2.6 +- 1.8 over 42200 games** (z 2.9); 100k nodes and real clock only:
 +2.8 +- 2.3 over 22600 games. No single setting excludes zero, and N=2 was preferred to N=3 after seeing the longer games, so this
-needs an independent test. N=3 gains in short searches only, in line with the "(*Scaler)" comment at this step; nothing here was
+needs an independent test (done in `../confirm/`: +1.28 +- 1.61, not confirmed). N=3 gains in short searches only, in line with the "(*Scaler)" comment at this step; nothing here was
 tested at longer time controls than 5+0.05 or with more than one thread.
 
 Other switches, 20k nodes:

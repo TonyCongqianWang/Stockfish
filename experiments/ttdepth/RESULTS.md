@@ -72,3 +72,4 @@ setup cannot resolve; it was not tested on a real clock.
 Checking doubtful fail highs with extra searches loses Elo. About 30 ways to use refutations without extra searches gave no gain.
 Best candidate: no re-search after a reduced fail high at non-PV nodes if it would add at most 2 plies (`research/skip2.patch`),
 +2.6 +- 1.8 over 42200 games after the run that selected it.
+A larger test fixed in advance did not confirm it: **+1.28 +- 1.61** over 40320 games at 10+0.1, half with fuzzed constants (`confirm/`).
