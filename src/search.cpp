@@ -1222,10 +1222,8 @@ Value Search::Worker::search(
 moves_loop:  // When in check, search starts here
 
     // Step 13. A small ProbCut idea
-    // The shallower the TT entry is relative to the current depth, the larger
-    // the margin by which its lower bound has to exceed beta.
-    probCutBeta = beta + 130 + 80 * std::max(depth - ttData.depth, 0);
-    if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 6 && ttData.value >= probCutBeta
+    probCutBeta = beta + 404;
+    if ((ttData.bound & BOUND_LOWER) && ttData.depth >= depth - 4 && ttData.value >= probCutBeta
         && !is_decisive(beta) && is_valid(ttData.value) && !is_decisive(ttData.value) && !seekMate)
         return probCutBeta;
 
