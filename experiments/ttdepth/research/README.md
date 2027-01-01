@@ -10,9 +10,14 @@ Elo against master, 95% intervals, pooled. "Replays" leaves out the first run, w
 | N | 20k nodes, replays | 100k nodes, all | 5+0.05, all |
 |---|---|---|---|
 | 1 | +2.2 +- 3.0 (17600) | +1.6 +- 3.3 (11000) | -1.2 +- 4.3 (6200) |
-| 2 | +2.4 +- 2.8 (19600) | +3.7 +- 3.7 (8800) | +2.0 +- 4.3 (6000) |
-| 3 | +5.9 +- 3.5 (12400) | -2.8 +- 5.8 (3400) | running |
+| 2 | +2.4 +- 2.8 (19600) | +2.7 +- 3.2 (12000) | +2.9 +- 3.2 (10600) |
+| 3 | +5.0 +- 2.7 (21600) | -1.7 +- 4.3 (6400) | -2.6 +- 6.0 (3200) |
 | 5 | +4.3 +- 5.7 (4800, first run) | | |
+
+N=2, everything except the run that selected it: **+2.6 +- 1.8 over 42200 games** (z 2.9); 100k nodes and real clock only:
++2.8 +- 2.3 over 22600 games. No single setting excludes zero, and N=2 was preferred to N=3 after seeing the longer games, so this
+needs an independent test. N=3 gains in short searches only, in line with the "(*Scaler)" comment at this step; nothing here was
+tested at longer time controls than 5+0.05 or with more than one thread.
 
 Other switches, 20k nodes:
 

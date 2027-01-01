@@ -66,3 +66,9 @@ The two best were replicated with fresh seeds (101-106). Fresh games only:
 
 Neither shows a gain. The second could still be worth about 1 Elo, which this
 setup cannot resolve; it was not tested on a real clock.
+
+## Using refutations (see `verify/`, `research/`, `ideas/`)
+
+Checking doubtful fail highs with extra searches loses Elo. About 30 ways to use refutations without extra searches gave no gain.
+Best candidate: no re-search after a reduced fail high at non-PV nodes if it would add at most 2 plies (`research/skip2.patch`),
++2.6 +- 1.8 over 42200 games after the run that selected it.
