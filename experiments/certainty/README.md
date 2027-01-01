@@ -130,3 +130,5 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
 * Does the 40000-node gain hold at 160000 fixed nodes? Fixed before the first game: `confirm_clean.patch` vs master, seeds 901-904, four blocks of 112 minutes
   (about 6400 games, +-4.2), read once at the end. Lower 95% limit above 0: the gain holds and is lost to speed or time management, so tune those.
   Interval containing 0 and below +8.4: the gain shrinks with nodes, as with rule B. Anything else: undecided.
+  Change after block 1 (1200 games, not the 1600 expected): six blocks (seeds 901-906) instead of four, to reach the planned 6400 games. Made because of the
+  game rate; block 1's score (+2.6 +- 9.8) was visible at that point. Readings unchanged.
