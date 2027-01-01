@@ -112,3 +112,7 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   match at 5+0.05 on new seeds, success = lower 95% limit above 0.
 * Pilot result: 6300 games, pentanomial [38, 703, 1540, 807, 62], +8.4 +- 4.7. Not dropped. By the rule above this is not evidence of a gain on the clock:
   the speed cost (-1.6% +- 0.7%) is not counted at fixed nodes, and rule B's +4.8 here became -0.6.
+* Real-clock match, fixed before the first game: `confirm_clean.patch` (rule hard-coded, no options, bench 2028874) vs master, both profile builds, 5+0.05,
+  `round8.sh`, seeds 801 and up. All blocks are pooled, whoever plays them, and the verdict is read once, at the end of the block in which the pool
+  reaches 20000 games: success = lower 95% limit above 0. No conclusion is drawn from partial totals.
+* Prior art: one ply of leniency for fail lows was added in 2024 (b280d2f06, passed STC and LTC). No use of confirmation counts was found.
