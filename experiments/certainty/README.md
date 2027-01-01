@@ -124,3 +124,9 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   -2.9% +- 1.9%. Time used per move: -5.0% +- 3.2%, but +1.2% +- 3.7% on the fresh positions, so the time management explanation did not repeat.
   Master against itself: no difference; rule B: time -1.5% +- 3.3%, speed +0.3% +- 2.2%. Depth reached: +0.15 and +0.11 (rule B +0.20, also without a gain).
   Left over: the speed cost explains a small part; the rest looks like rule B, a gain at 40000 nodes that is gone at longer searches.
+* Where the slowdown comes from (`gap/speed_split.py`, one process on a fixed core, 60 paired runs; "shadow" does all table work but never cuts off, so it
+  searches exactly master's tree): table overhead -1.06% +- 0.31%; skipping cheap nodes -1.35% +- 0.36% (the rule's tree needs 1.0% more evaluations per
+  node); together -2.41% +- 0.28%. Two builds of master differ by 0.27% +- 0.29%. Only the first part is a real cost, and a cheaper store could remove it.
+* Does the 40000-node gain hold at 160000 fixed nodes? Fixed before the first game: `confirm_clean.patch` vs master, seeds 901-904, four blocks of 112 minutes
+  (about 6400 games, +-4.2), read once at the end. Lower 95% limit above 0: the gain holds and is lost to speed or time management, so tune those.
+  Interval containing 0 and below +8.4: the gain shrinks with nodes, as with rule B. Anything else: undecided.
