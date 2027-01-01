@@ -91,3 +91,10 @@ The mirror of rule B, `cTtLo=20` (a TT value within 20 of beta needs one ply MOR
 at 160000 nodes on new seeds.
 * 95% interval entirely above -5.6 = caution gets better with nodes, as the scaling idea predicts. Otherwise the prediction fails.
 * Only if the interval also reaches above 0 is a long time control test worth proposing. It is not a gain unless the lower limit is above 0.
+
+**Round 7 was STOPPED about 40 minutes in, when the work was wound up. No result was read, so the prediction is untested.**
+
+## Conclusion
+No rule here is ready for fishtest. The audit's certainty estimate predicts which decisions are wrong, but no way of spending search by it gained
+on a real clock. Trusting results near the bound more gains at 40000 nodes and fades with more nodes. Open prediction: the opposite, caution near the
+bound (`cTtLo=20`), gets better with more nodes and might pay at long time controls. Evidence for it is indirect.
