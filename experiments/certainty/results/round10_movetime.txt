@@ -1,0 +1,1 @@
+R10-movetime-8-1 [] nodes=st=0.1 games=2200 penta=[2, 257, 582, 253, 6] elo=0.63 +- 7.21 errors=4 t=6205s
