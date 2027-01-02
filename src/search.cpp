@@ -605,7 +605,7 @@ bool Search::Worker::iterative_deepening() {
 
             // If the bestMove is stable over several iterations, reduce time accordingly
             timeReduction = std::clamp(
-              interpolate(double(rootDepth - lastBestMoveDepth), 4.96, 18.79, 0.639, 1.712), 0.629,
+              interpolate(double(rootDepth - lastBestMoveDepth), 6.46, 18.79, 0.639, 1.712), 0.629,
               1.544);
 
             double reduction =
@@ -619,7 +619,7 @@ bool Search::Worker::iterative_deepening() {
                 th->worker->bestMoveChanges = 0;
             }
 
-            double bestMoveInstability = 1.077 + 2.229 * totBestMoveChanges / threads.size();
+            double bestMoveInstability = 1.077 + 2.55 * totBestMoveChanges / threads.size();
 
             double highBestMoveEffort = std::clamp(
               interpolate(i64(nodesEffort), i64(75800), i64(104510), 0.969, 0.714), 0.693, 0.838);
@@ -804,6 +804,7 @@ void Search::Worker::undo_null_move(Position& pos) { pos.undo_null_move(); }
 // Reset histories, usually before a new game
 void Search::Worker::clear() {
     mainHistory.fill(-5);
+    boundStreaks.clear();
     captureHistory.fill(-731);
 
     // Each thread clears its part of the dynamically-sized shared histories.
@@ -991,8 +992,14 @@ Value Search::Worker::search(
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
+    //         If the last searches of this position all ended with the same bound
+    //         type, the entry may be up to two plies short of the usual depth.
     if (!PvNode && !excludedMove && is_valid(ttData.value)
-        && ttData.depth > depth - (ttData.value <= beta))
+        && (ttData.depth > depth - (ttData.value <= beta)
+            || (ttData.depth > depth - (ttData.value <= beta) - 2 && ttData.depth >= 5
+                && (ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
+                && !is_decisive(ttData.value)
+                && boundStreaks.confirmed(posKey, ttData.value >= beta))))
     {
         // Case A: TT entry can produce a cutoff
         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
@@ -1723,6 +1730,9 @@ moves_loop:  // When in check, search starts here
     // opponent move is probably good and the new position is added to the search tree.
     if (bestValue <= alpha)
         ss->ttPv = ss->ttPv || (ss - 1)->ttPv;
+
+    if (depth >= 5 && !excludedMove && !(rootNode && pvIdx))
+        boundStreaks.update(posKey, bestValue >= beta);
 
     // Step 24. Write gathered information in transposition table. Note that the
     // static evaluation is saved as it was before correction history.

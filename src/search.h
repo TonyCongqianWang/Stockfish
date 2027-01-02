@@ -380,6 +380,28 @@ class Worker {
     Eval::NNUE::AccumulatorStack  accumulatorStack;
     Eval::NNUE::AccumulatorCaches refreshTable;
 
+    // Counts how many times in a row the searches of a position ended with the same
+    // bound type. Each entry has 11 bits of key, 1 bit of bound type and 4 bits of count.
+    struct BoundStreaks {
+        std::array<u16, 32768> table{};
+
+        static constexpr u16 tag(Key k, bool failHigh) {
+            return u16((k >> 48) & 0xFFE0) | u16(failHigh << 4);
+        }
+        void clear() { table.fill(0); }
+        bool confirmed(Key k, bool failHigh) const {
+            const u16 e = table[k % table.size()];
+            return (e & 0xFFF0) == tag(k, failHigh) && (e & 15) >= 3;
+        }
+        void update(Key k, bool failHigh) {
+            u16& e = table[k % table.size()];
+            if ((e & 0xFFF0) != tag(k, failHigh))
+                e = tag(k, failHigh);
+            else if ((e & 15) < 15)
+                ++e;
+        }
+    } boundStreaks;
+
     friend class Stockfish::ThreadPool;
     friend class SearchManager;
 };
