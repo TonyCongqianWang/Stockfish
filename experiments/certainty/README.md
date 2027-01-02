@@ -132,3 +132,6 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   Interval containing 0 and below +8.4: the gain shrinks with nodes, as with rule B. Anything else: undecided.
   Change after block 1 (1200 games, not the 1600 expected): six blocks (seeds 901-906) instead of four, to reach the planned 6400 games. Made because of the
   game rate; block 1's score (+2.6 +- 9.8) was visible at that point. Readings unchanged.
+* 160000-node result: 8400 games, pentanomial [7, 907, 2220, 1055, 11], **+6.5 +- 3.7** (`results/round8_160k.txt`). By the reading above the gain holds and
+  is lost on the clock (-2.7 +- 3.4 at 5+0.05; difference z = 3.6). The earlier conclusion that it shrinks with nodes like rule B was wrong.
+  Next: log time and nodes per move in real-clock games (seed 9110, telemetry only, the score is not read as evidence).
