@@ -165,3 +165,7 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   The repeated-depth phase is the same for both (1.15 iterations, 29% of the nodes).
 * Candidate fixed before looking at fresh data: weight 5 instead of 2.229, no stability shift, total scaled by 0.794 to keep the time use equal. Validation on
   games 313-512, not used so far: kept only if the loss at equal nodes is lower there too (point estimate), pooled interval reported.
+* Validation on 200 fresh games (5989 paired searches): weight 5 gives -0.001 +- 0.088 at equal nodes, i.e. no gain; the -0.160 above was selection luck.
+  The point estimate is below 0 by a hair, so the letter of the rule is met, but it is not a reason to change the constant. Pooled: -0.063 +- 0.080, master
+  -0.029 +- 0.074. 10% more nodes: -0.091 +- 0.067. Conclusion: master's stability and change constants also suit the rule; the only thing to correct is the
+  total time (v2's 5%).
