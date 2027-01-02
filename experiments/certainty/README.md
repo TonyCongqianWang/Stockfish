@@ -169,3 +169,11 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   The point estimate is below 0 by a hair, so the letter of the rule is met, but it is not a reason to change the constant. Pooled: -0.063 +- 0.080, master
   -0.029 +- 0.074. 10% more nodes: -0.091 +- 0.067. Conclusion: master's stability and change constants also suit the rule; the only thing to correct is the
   total time (v2's 5%).
+
+## Round 10: same move times as master through the dynamic terms (`confirm_v3.patch`)
+* The rule does not shorten all moves, it shortens the long ones. Simulated on the logged searches with the rule's 2.5% lower speed (360 games, `tm/match_time.py`):
+  time relative to master at the 10/25/50/75/90% quantiles -1/0/-1/-3/-7%. v2's flat 5%: +4/+3/+3/+1/-5%, so the short moves get longer instead.
+  Real games agree (`tm/quantiles.py`, moves 1-30, 10/50/90%): v1 +5/0/-7%, v2 +4/0/-3%.
+* `tm/fit_time.py` fits the stability range and the best move change weight to master's distribution (quantiles, phases, factor means, total), no games' results
+  used. The optimum is flat; chosen: stability from 6.46 instead of 4.96, change weight 2.55 instead of 2.229, no flat factor. Simulated total time +0.8%.
+* Check before any match: 600 games at 5+0.05, seed 9120, time quantiles only. The score is not read.

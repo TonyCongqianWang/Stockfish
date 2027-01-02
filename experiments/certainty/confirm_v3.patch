@@ -1,0 +1,88 @@
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -605,7 +605,7 @@
+ 
+             // If the bestMove is stable over several iterations, reduce time accordingly
+             timeReduction = std::clamp(
+-              interpolate(double(rootDepth - lastBestMoveDepth), 4.96, 18.79, 0.639, 1.712), 0.629,
++              interpolate(double(rootDepth - lastBestMoveDepth), 6.46, 18.79, 0.639, 1.712), 0.629,
+               1.544);
+ 
+             double reduction =
+@@ -619,7 +619,7 @@
+                 th->worker->bestMoveChanges = 0;
+             }
+ 
+-            double bestMoveInstability = 1.077 + 2.229 * totBestMoveChanges / threads.size();
++            double bestMoveInstability = 1.077 + 2.55 * totBestMoveChanges / threads.size();
+ 
+             double highBestMoveEffort = std::clamp(
+               interpolate(i64(nodesEffort), i64(75800), i64(104510), 0.969, 0.714), 0.693, 0.838);
+@@ -804,6 +804,7 @@
+ // Reset histories, usually before a new game
+ void Search::Worker::clear() {
+     mainHistory.fill(-5);
++    confirmations.clear();
+     captureHistory.fill(-731);
+ 
+     // Each thread clears its part of the dynamically-sized shared histories.
+@@ -828,6 +829,10 @@
+ }
+ 
+ 
++// A position whose last kStreak + 1 stored results all had the same bound type is confirmed:
++// its TT entry may cut off up to kGap plies before the requested depth is reached.
++constexpr int kStreak = 3, kGap = 2;
++
+ // Main search function for both PV and non-PV nodes
+ template<NodeType nodeType>
+ Value Search::Worker::search(
+@@ -991,7 +996,11 @@
+     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
+     //         always check the validity of the TT value because of access races.
+     if (!PvNode && !excludedMove && is_valid(ttData.value)
+-        && ttData.depth > depth - (ttData.value <= beta))
++        && (ttData.depth > depth - (ttData.value <= beta)
++            || (ttData.depth > depth - (ttData.value <= beta) - kGap
++                && (ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
++                && !is_decisive(ttData.value)
++                && confirmations.streak(posKey, ttData.value >= beta) >= kStreak)))
+     {
+         // Case A: TT entry can produce a cutoff
+         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
+@@ -1699,6 +1708,8 @@
+ 
+     // Step 24. Write gathered information in transposition table. Note that the
+     // static evaluation is saved as it was before correction history.
++    if (depth >= 5 && !excludedMove && !(rootNode && pvIdx))
++        confirmations.update(posKey, bestValue >= beta);
+     if (!excludedMove && !(rootNode && pvIdx))
+         ttWriter.write(posKey, value_to_tt(bestValue, ss->ply), ss->ttPv,
+                        bestValue >= beta    ? BOUND_LOWER
+--- a/src/search.h
++++ b/src/search.h
+@@ -379,6 +379,24 @@
+     Eval::NNUE::AccumulatorStack  accumulatorStack;
+     Eval::NNUE::AccumulatorCaches refreshTable;
+ 
++    // How often in a row a position's stored results kept the same bound type.
++    // Entry: 11 key bits, 1 bit bound type, 4 bits count.
++    struct Confirmations {
++        std::array<u16, 32768> table{};
++
++        static u16 tag(Key k, bool high) { return u16((k >> 48) & 0xFFE0) | u16(high << 4); }
++        u16*       entry(Key k) { return &table[k & (table.size() - 1)]; }
++        void       clear() { table.fill(0); }
++        int        streak(Key k, bool high) {
++            const u16 e = *entry(k);
++            return (e & 0xFFF0) == tag(k, high) ? e & 15 : -1;
++        }
++        void update(Key k, bool high) {
++            u16& e = *entry(k);
++            e      = (e & 0xFFF0) != tag(k, high) ? tag(k, high) : u16(e + ((e & 15) < 15));
++        }
++    } confirmations;
++
+     friend class Stockfish::ThreadPool;
+     friend class SearchManager;
+ };
