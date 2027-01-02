@@ -819,6 +819,7 @@ void Search::Worker::clear() {
                         h.fill(-553);
 
     ttMoveHistory = -40;
+    rng           = PRNG(threadIdx + 1);
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -991,8 +992,20 @@ Value Search::Worker::search(
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
-    if (!PvNode && !excludedMove && is_valid(ttData.value)
-        && ttData.depth > depth - (ttData.value <= beta))
+    //         Entries are trusted randomly, with a probability that drops with the
+    //         number of plies missing from the required depth, and rises with the
+    //         margin between the TT value and beta.
+    constexpr int TTTrust[][2] = {{900, 1000}, {0, 250}, {0, 50}};  // {min, max} in permille
+    const int     ttMissing = std::max(depth + (ttData.value > beta) - ttData.depth, 0);
+
+    const auto trust_tt = [&] {
+        const auto [low, high] = TTTrust[ttMissing];
+        const int margin       = std::abs(ttData.value - beta);
+        return int(rng.rand<u32>() % 1000) < low + (high - low) * margin / (margin + 32);
+    };
+
+    if (!PvNode && !excludedMove && is_valid(ttData.value) && ttMissing < int(std::size(TTTrust))
+        && trust_tt())
     {
         // Case A: TT entry can produce a cutoff
         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
@@ -1032,7 +1045,7 @@ Value Search::Worker::search(
             }
         }
         // Case B: No cutoff, but depth was sufficient, so the bound points the wrong way.
-        else if (depth > 5)
+        else if (depth > 5 && !ttMissing)
         {
             assert(!(ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER)));
 
