@@ -154,3 +154,7 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   the same positions and clocks, `factors.py` compares the factors at the stopping point.
 * 152 games, 4540 paired searches: the rule uses -5.9% nodes in total. Factors: stability (`reduction`) -1.9% +- 0.6%, best move changes -2.4% +- 1.2%,
   effort -0.35% +- 0.10%, falling eval +0.6% +- 0.8%. Iterations since the last best move change: +0.61 +- 0.16, iterations +0.20 +- 0.06.
+* Is the extra stability real? 160 other games, both engines run on to 3x the stopping point (4795 paired searches, `tm/calib.py`): the best move still changes
+  in 6.4% +- 0.7% (master) and 6.2% +- 0.7% (rule) of them, and about equally often at equal stability. By its own standard the rule's stability is real.
+  Independent check, in progress: `tm/judge.py` scores all candidate moves by 800000-node master searches, `tm/tune.py` replays the stopping rule with other
+  constants on the logged searches and compares the chosen moves at equal total nodes.
