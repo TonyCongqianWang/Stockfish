@@ -700,7 +700,7 @@ bool Search::Worker::iterative_deepening() {
 void Search::Worker::search_aspiration_window(Stack* ss, usize multiPV, int searchAgainCounter) {
     // Reset aspiration window starting size
     const Value average = rootMoves[pvIdx].averageScore;
-    int         delta   = 5 + threadIdx % 8 + std::abs(rootMoves[pvIdx].meanSquaredScore) / 11172;
+    int         delta   = 5 + (Diversity::roleMode == 1 ? role() : threadIdx) % 8 + std::abs(rootMoves[pvIdx].meanSquaredScore) / 11172;
     Value       alpha   = std::max(average - delta, -VALUE_INFINITE);
     Value       beta    = std::min(average + delta, VALUE_INFINITE);
 
@@ -819,6 +819,7 @@ void Search::Worker::clear() {
                         h.fill(-553);
 
     ttMoveHistory = -40;
+    rng           = PRNG(1070372 + threadIdx);
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -927,6 +928,14 @@ Value Search::Worker::search(
 
     assert(ttHit || (ttData.move == Move::none() && ttData.value == VALUE_NONE));
 
+    const bool entryExists = ttHit;
+    const bool rejectTT    = ttHit && !rootNode && !excludedMove && reject_tt(depth);
+    if (rejectTT && Diversity::ttRejectMode == 2)
+    {
+        ttHit  = false;
+        ttData = TTData{Move::none(), VALUE_NONE, VALUE_NONE, DEPTH_NONE, BOUND_NONE, false};
+    }
+
     ss->ttHit            = ttHit;
     ttData.move          = rootNode ? rootMoves[pvIdx].pv[0] : ttData.move;
     ttData.value         = value_from_tt(ttData.value, ss->ply, pos.rule50_count());
@@ -950,7 +959,7 @@ Value Search::Worker::search(
         eval = supports_eval_adjustment(ttData, ss->staticEval) ? ttData.value : ss->staticEval;
 
         // Static evaluation is saved as it was before adjustment by correction history
-        if (!ttHit)
+        if (!entryExists)
             ttWriter.write(posKey, VALUE_NONE, ss->ttPv, BOUND_NONE, DEPTH_UNSEARCHED, Move::none(),
                            unadjustedStaticEval, tt.generation());
     }
@@ -990,7 +999,7 @@ Value Search::Worker::search(
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
-    if (!PvNode && !excludedMove && is_valid(ttData.value)
+    if (!PvNode && !excludedMove && !rejectTT && is_valid(ttData.value)
         && ttData.depth > depth - (ttData.value <= beta))
     {
         // Case A: TT entry can produce a cutoff
@@ -1125,7 +1134,7 @@ Value Search::Worker::search(
         // Null move dynamic reduction based on depth
         // Odd threads reduce one ply less
         Depth R = 7 + depth / 3 + std::clamp((ss->staticEval - beta) / 261, 0, ss->ply / 2)
-                - int(threadIdx & 1);
+                - (Diversity::roleMode == 1 ? int(role() & 1) : int(threadIdx & 1) - role_sign());
         R -= seekMate * R / 2;
         do_null_move(pos, ss);
 
@@ -1276,7 +1285,7 @@ moves_loop:  // When in check, search starts here
         // Calculate new depth for this move
         newDepth = depth - 1;
 
-        int r = reduction(improving, depth, moveCount);
+        int r = reduction(improving, depth, moveCount) + Diversity::roleLmr * role_sign();
 
         // Decrease reduction for PvNodes
         if (PvNode)

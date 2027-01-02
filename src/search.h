@@ -287,6 +287,21 @@ class SearchManager {
     const UpdateContext& updates;
 };
 
+// Experimental knobs: emulate SMP-style diversity inside a single thread.
+// All of them default to "off", which leaves the search unchanged.
+namespace Diversity {
+// Role cycling
+inline int roleNodes = 0;  // Switch role every N nodes (0 = no cycling)
+inline int roleCount = 8;  // Number of roles in the cycle
+inline int roleFixed = 0;  // Constant offset added to the thread index (control)
+inline int roleMode  = 1;  // 1 = master's thread roles, 2 = zero-mean null move and LMR roles
+inline int roleLmr   = 0;  // LMR amplitude for mode 2, in 1/1024 ply
+// TT rejection
+inline int ttRejectPermille = 0;  // Probability of rejecting
+inline int ttRejectMode     = 1;  // 1 = refuse the cutoff only, 2 = treat the hit as a miss
+inline int ttRejectMinDepth = 0;  // Only reject when the node's depth is at least this
+}
+
 // Search::Worker is the class that does the actual search.
 // It is instantiated once per thread, and it is responsible for keeping track
 // of the search history, and storing data required for the search.
@@ -303,6 +318,25 @@ class Worker {
     void start_searching();
 
     bool is_mainthread() const { return threadIdx == 0; }
+
+    // The thread role used for search diversity, which may cycle with the node count
+    usize role() const {
+        usize r = threadIdx + Diversity::roleFixed;
+        if (Diversity::roleNodes)
+            r += (u64(nodes) / Diversity::roleNodes) % Diversity::roleCount;
+        return r;
+    }
+
+    // Zero-mean sequence 0, -1, 0, +1 over the roles
+    int role_sign() const {
+        constexpr int Signs[4] = {0, -1, 0, 1};
+        return Diversity::roleMode == 2 ? Signs[role() & 3] : 0;
+    }
+
+    bool reject_tt(Depth depth) {
+        return Diversity::ttRejectPermille && depth >= Diversity::ttRejectMinDepth
+            && int(rng.rand<u32>() % 1000) < Diversity::ttRejectPermille;
+    }
 
     void ensure_network_replicated();
 
@@ -359,6 +393,7 @@ class Worker {
     RootMoves rootMoves;
     Depth     rootDepth;
     bool      seekMate = false;
+    PRNG      rng{1070372};
 
     PVMoves lastIterationIdxPV;
 

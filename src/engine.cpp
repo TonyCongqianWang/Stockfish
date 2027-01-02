@@ -125,6 +125,22 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
 
     options.add("UCI_ShowWDL", Option(false));
 
+    // Experimental single-thread diversity knobs, see Search::Diversity
+    const auto addKnob = [this](const char* name, int& var, int minv, int maxv) {
+        options.add(name, Option(var, minv, maxv, [&var](const Option& o) {
+                        var = int(o);
+                        return std::nullopt;
+                    }));
+    };
+    addKnob("RoleNodes", Search::Diversity::roleNodes, 0, 100000000);
+    addKnob("RoleCount", Search::Diversity::roleCount, 1, 64);
+    addKnob("RoleFixed", Search::Diversity::roleFixed, 0, 63);
+    addKnob("RoleMode", Search::Diversity::roleMode, 1, 2);
+    addKnob("RoleLmr", Search::Diversity::roleLmr, 0, 4096);
+    addKnob("TTRejectPermille", Search::Diversity::ttRejectPermille, 0, 1000);
+    addKnob("TTRejectMode", Search::Diversity::ttRejectMode, 1, 2);
+    addKnob("TTRejectMinDepth", Search::Diversity::ttRejectMinDepth, 0, 128);
+
     options.add(  //
       "SyzygyPath", Option("", [](const Option& o) {
           Tablebases::init(o);
