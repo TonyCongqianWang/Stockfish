@@ -11,6 +11,7 @@ while time.time() - t0 + last < mins * 60:
         "-openings", f"file={W}/UHO_Lichess_4852_v1.epd", "format=epd", "order=random", "-srand", str(seed * 1000 + chunk),
         "-rounds", str(size // 2), "-games", "2", "-repeat", "-concurrency", "4", "-draw", "movenumber=34", "movecount=8",
         "score=20", "-resign", "movecount=3", "score=600", "-ratinginterval", "0", "-report", "penta=true"]
+    if "PGN" in os.environ: cmd += ["-pgnout", "file=" + os.environ["PGN"], "nodes=true", "timeleft=true"]
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=W).stdout
     m = re.findall(r"Ptnml\(0-2\): \[(\d+), (\d+), (\d+), (\d+), (\d+)\]", out)
     bad += len(re.findall(r"disconnect|loses on time|illegal|stall|crash", out, re.I))

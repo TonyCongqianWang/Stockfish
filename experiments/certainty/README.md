@@ -135,3 +135,12 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
 * 160000-node result: 8400 games, pentanomial [7, 907, 2220, 1055, 11], **+6.5 +- 3.7** (`results/round8_160k.txt`). By the reading above the gain holds and
   is lost on the clock (-2.7 +- 3.4 at 5+0.05; difference z = 3.6). The earlier conclusion that it shrinks with nodes like rule B was wrong.
   Next: log time and nodes per move in real-clock games (seed 9110, telemetry only, the score is not read as evidence).
+* Telemetry, 400 games at 5+0.05 (`gap/telemetry.py`): with the rule the engine uses -4.6% +- 2.7% time per move in moves 1-10, -1.6% and -2.3% in the next two
+  tens although it has more time left (+0.13 s), and +5.2% in moves 31-45. Nodes per move: -6.7%, -4.3%, -5.3% up to move 30. Speed -2.6% +- 0.6%.
+  So part of the clock loss is time management: stability is counted in depth, and the rule makes depth cheaper.
+* `confirm_v2.patch`: same rule, with (1) a 64 KB table of 16-bit entries instead of 256 KB (overhead -0.3% +- 0.9% against -0.8% +- 0.7% in the same run) and
+  (2) `totalTime * 1.05`. The 5% is the measured shortfall, not tuned on games.
+* Match fixed before the first game: `confirm_v2.patch` vs master, both profile builds, 5+0.05, seeds 1001 and up, all blocks pooled. Success = lower 95% limit
+  above 0 at the end of the block in which the pool reaches 20000 games. Stop early only for futility: if the score is below 0 at 8000 games or later.
+  If after the first block time per move in moves 1-30 is still off by more than 3%, correct the 5% once and start again on seeds 1101 and up.
+  A success still needs a control, master with `totalTime * 1.05` alone, before the rule gets the credit.

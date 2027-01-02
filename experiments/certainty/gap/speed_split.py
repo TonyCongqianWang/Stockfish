@@ -1,7 +1,7 @@
 import subprocess,re,math,sys,random
 from concurrent.futures import ThreadPoolExecutor as T
 import os
-B={k:k+"/src/stockfish" for k in ("plain2","shadow","rule2")}; B["plain"]="../plainpgo/src/stockfish"
+B={k:k+"/src/stockfish" for k in ("plain2","shadow","shadowC","shadowCP","ruleC")}; B["plain"]="../plainpgo/src/stockfish"
 N=sys.argv[1]; D="../ntd/"; fs=sorted(f for f in os.listdir(D) if re.fullmatch(r"c\d\d",f))
 def run(k,f):
     r,w=os.pipe()
@@ -11,7 +11,7 @@ def run(k,f):
 def lane(j):
     out=[]; rnd=random.Random(j)
     for f in fs:
-        for _ in range(3):
+        for _ in range(2):
             ks=list(B); rnd.shuffle(ks); v={k:run(k,f) for k in ks}; out.append({k:math.log(v[k][0]/v[k][1]) for k in B})
     return out
 with T(3) as t: R=sum(t.map(lane,range(1)),[])
@@ -19,5 +19,5 @@ def sh(n,x):
     m=sum(x)/len(x); s=(sum((y-m)**2 for y in x)/(len(x)-1)/len(x))**.5; print(f"{n:22s} {100*m:+.2f}% +- {196*s:.2f}%  n={len(x)}")
 ref=lambda r:(r["plain"]+r["plain2"])/2
 sh("plain2 vs plain",[r["plain2"]-r["plain"] for r in R])
-for k in ("shadow","rule2"): sh(k+" vs master",[r[k]-ref(r) for r in R])
-sh("rule2 vs shadow",[r["rule2"]-r["shadow"] for r in R])
+for k in ("shadow","shadowC","shadowCP","ruleC"): sh(k+" vs master",[r[k]-ref(r) for r in R])
+
