@@ -5,3 +5,4 @@ R10-nodeclock-2-1 [nodestime=300] nodes=20+0.2 games=1000 penta=[2, 109, 252, 13
 R10-nodeclock-1-2 [nodestime=300] nodes=20+0.2 games=1000 penta=[0, 106, 283, 110, 1] elo=2.08 +- 10.10 errors=0 t=5514s
 R10-nodeclock-3-2 [nodestime=300] nodes=20+0.2 games=1000 penta=[1, 119, 263, 116, 1] elo=-1.04 +- 10.62 errors=0 t=5643s
 R10-nodeclock-2-2 [nodestime=300] nodes=20+0.2 games=1000 penta=[3, 103, 254, 138, 2] elo=11.47 +- 10.97 errors=0 t=5536s
+R10-nodeclock-4-2 [nodestime=300] nodes=20+0.2 games=1000 penta=[3, 113, 258, 123, 3] elo=3.47 +- 10.98 errors=0 t=5954s

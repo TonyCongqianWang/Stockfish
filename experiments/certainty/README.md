@@ -187,3 +187,9 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   on its own it decides nothing. Expected size of the node clock arm after a speed check: about 8000 games (+-3.7), not 12800.
 * Node clock arm restarted after 30 minutes: on a slower worker games were lost on real time (worker 1: 14 error lines in 200 games), which punishes the slower
   engine. Seeds 3000+ are discarded unread on all four workers; new setting 20 s + 0.2 s at 300 nodes/ms (same nodes, 2x the real time), seeds 5000+.
+* **Round 10 result.** Node clock (time management, no speed loss): **+6.1 +- 3.7**, 8200 games, no errors: success. Fixed time per move (speed loss, no time
+  management): **+1.5 +- 2.6**, 17600 games, 30 error lines: no success. By the reading above the gain is lost in speed, and v3's time management keeps it.
+  Limits: the two arms differ by 4.6 +- 4.6, just short of 95%. The measured speed loss (-2.4% nodes at equal time, `gap/speed_in_games.py`) should cost about
+  2 Elo, so part of the difference may be chance.
+* All node-counted tests agree: +8.4 +- 4.7 (40k), +6.5 +- 3.7 (160k), +6.1 +- 3.7 (node clock). v3 at 5+0.05 so far: +2.8 +- 6.1 (3200 games).
+  Best guess for v3 on a real clock: about +2. v1 and v2, without matched move times, were at -2.7 +- 3.4 and -3.2 +- 4.7.
