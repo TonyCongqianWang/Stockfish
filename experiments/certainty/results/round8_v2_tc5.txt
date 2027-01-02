@@ -1,1 +1,2 @@
 R8-v2-1 [] nodes=5+0.05 games=1600 penta=[0, 172, 436, 189, 3] elo=4.99 +- 8.22 errors=0 t=6154s
+R8-v2-2 [] nodes=5+0.05 games=1600 penta=[1, 189, 448, 161, 1] elo=-6.08 +- 8.05 errors=0 t=6069s
