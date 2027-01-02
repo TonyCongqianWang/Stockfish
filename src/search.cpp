@@ -819,6 +819,7 @@ void Search::Worker::clear() {
                         h.fill(-553);
 
     ttMoveHistory = -40;
+    rng           = PRNG(threadIdx + 1);
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -991,8 +992,9 @@ Value Search::Worker::search(
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
+    //         Randomly ignore 5% of the entries to diversify the search.
     if (!PvNode && !excludedMove && is_valid(ttData.value)
-        && ttData.depth > depth - (ttData.value <= beta))
+        && ttData.depth > depth - (ttData.value <= beta) && rng.rand<u32>() % 20)
     {
         // Case A: TT entry can produce a cutoff
         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
