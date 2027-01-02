@@ -193,3 +193,10 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   2 Elo, so part of the difference may be chance.
 * All node-counted tests agree: +8.4 +- 4.7 (40k), +6.5 +- 3.7 (160k), +6.1 +- 3.7 (node clock). v3 at 5+0.05 so far: +2.8 +- 6.1 (3200 games).
   Best guess for v3 on a real clock: about +2. v1 and v2, without matched move times, were at -2.7 +- 3.4 and -3.2 +- 4.7.
+
+## Round 11: faster, clean version on current master (2f36050f9)
+* Of 149000 table lookups in 3M nodes 82% were for stored depths below 5, which the table never holds; asking only from depth 5 on removes 83% of the lookups
+  and keeps the cutoffs (4506 against 4886 in 6M nodes). Filtering updates by TT hit is useless (88% are hits).
+* Speed on current master (`gap/speed_pairs.py`, 60 paired runs, one process): table work without cutoffs -0.05% +- 0.26%; the rule -0.8% +- 0.35%
+  (v3 on the old base: -2.2 to -2.4%). Two builds of master: +0.09% +- 0.30%.
+* Clean branch `claude/confirmed-tt-cutoffs`, bench 2376022 (master 2565935), pushed after a move time check over 500 games at 5+0.05, seed 9140.
