@@ -144,3 +144,4 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   above 0 at the end of the block in which the pool reaches 20000 games. Stop early only for futility: if the score is below 0 at 8000 games or later.
   If after the first block time per move in moves 1-30 is still off by more than 3%, correct the 5% once and start again on seeds 1101 and up.
   A success still needs a control, master with `totalTime * 1.05` alone, before the rule gets the credit.
+* v2 block 1 telemetry (1600 games): time per move in moves 1-30 -0.9% +- 0.7% (was -3.0% +- 1.4%), within the 3% limit, so the 5% stays and block 1 counts.
