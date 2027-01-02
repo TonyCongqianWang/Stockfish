@@ -177,3 +177,7 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
 * `tm/fit_time.py` fits the stability range and the best move change weight to master's distribution (quantiles, phases, factor means, total), no games' results
   used. The optimum is flat; chosen: stability from 6.46 instead of 4.96, change weight 2.55 instead of 2.229, no flat factor. Simulated total time +0.8%.
 * Check before any match: 600 games at 5+0.05, seed 9120, time quantiles only. The score is not read.
+* Two matches once the move times are confirmed (`round10.sh`), v3 vs master, eight workers, two blocks each, read once at the end (about 12800 games, +-3 each):
+  `nodeclock` (workers 1-4): time management without speed; `movetime` (workers 5-8): speed without time management.
+  Lower 95% limit above 0: the gain survives that part of the clock. Otherwise, with the other arm above 0: that part is where it is lost.
+  Both above 0: the earlier clock results were partly bad luck, play 5+0.05 with v3. Neither: no single cause, stop.
