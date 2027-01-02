@@ -181,3 +181,5 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   `nodeclock` (workers 1-4): time management without speed; `movetime` (workers 5-8): speed without time management.
   Lower 95% limit above 0: the gain survives that part of the clock. Otherwise, with the other arm above 0: that part is where it is lost.
   Both above 0: the earlier clock results were partly bad luck, play 5+0.05 with v3. Neither: no single cause, stop.
+* Move time check passed (600 games, v3 against master, moves 1-30): 10/25/50/75/90/95% quantiles +0.9/+0.6/-0.2/-1.9/-0.9/+0.1% (each +- 1.2 to 3.2), mean
+  -0.5% +- 1.0%; every game phase within 1%. Speed -2.2% +- 0.6%. The two matches start with this version.
