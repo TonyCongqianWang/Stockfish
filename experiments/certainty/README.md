@@ -158,3 +158,10 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   in 6.4% +- 0.7% (master) and 6.2% +- 0.7% (rule) of them, and about equally often at equal stability. By its own standard the rule's stability is real.
   Independent check, in progress: `tm/judge.py` scores all candidate moves by 800000-node master searches, `tm/tune.py` replays the stopping rule with other
   constants on the logged searches and compares the chosen moves at equal total nodes.
+* Offline tuning on those 160 games (loss = expected score lost against the best candidate, 1/1000 per move; 16% more nodes is worth about -0.09 for master):
+  shifting or stretching the stability term does nearly nothing at equal nodes (within +-0.06). More weight on best move changes helps the rule
+  (2.229 -> 5: -0.160 +- 0.135, 18 settings tried) and less so master (-0.02 to -0.08 +- 0.15).
+  Rule against master directly cannot be read from this judge: master judges its own preferences, and the +0.44 it shows would be worth dozens of Elo.
+  The repeated-depth phase is the same for both (1.15 iterations, 29% of the nodes).
+* Candidate fixed before looking at fresh data: weight 5 instead of 2.229, no stability shift, total scaled by 0.794 to keep the time use equal. Validation on
+  games 313-512, not used so far: kept only if the loss at equal nodes is lower there too (point estimate), pooled interval reported.
