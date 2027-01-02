@@ -1,1 +1,2 @@
 R10-clock-0-1 [] nodes=5+0.05 games=1600 penta=[3, 194, 418, 183, 2] elo=-2.82 +- 8.48 errors=0 t=6156s
+R10-clock-0-2 [] nodes=5+0.05 games=1600 penta=[2, 185, 388, 222, 3] elo=8.47 +- 8.78 errors=0 t=6154s
