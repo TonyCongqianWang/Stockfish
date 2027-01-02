@@ -2,3 +2,6 @@ R10-movetime-8-1 [] nodes=st=0.1 games=2200 penta=[2, 257, 582, 253, 6] elo=0.63
 R10-movetime-5-1 [] nodes=st=0.1 games=2200 penta=[3, 247, 557, 290, 3] elo=6.79 +- 7.32 errors=2 t=6243s
 R10-movetime-7-1 [] nodes=st=0.1 games=2200 penta=[3, 283, 560, 247, 7] elo=-4.42 +- 7.39 errors=0 t=6299s
 R10-movetime-6-1 [] nodes=st=0.1 games=2200 penta=[9, 274, 551, 256, 10] elo=-2.53 +- 7.62 errors=0 t=6327s
+R10-movetime-8-2 [] nodes=st=0.1 games=2200 penta=[12, 228, 582, 269, 9] elo=5.53 +- 7.46 errors=6 t=6287s
+R10-movetime-5-2 [] nodes=st=0.1 games=2200 penta=[2, 251, 565, 274, 8] elo=5.53 +- 7.35 errors=14 t=6265s
+R10-movetime-7-2 [] nodes=st=0.1 games=2200 penta=[8, 251, 560, 272, 9] elo=3.63 +- 7.52 errors=0 t=6320s
