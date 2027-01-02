@@ -185,3 +185,5 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   -0.5% +- 1.0%; every game phase within 1%. Speed -2.2% +- 0.6%. The two matches start with this version.
 * The main machine plays v3 at 5+0.05 meanwhile (`round10.sh clock 0 1`, seed 2001 and up). It counts towards the 20000-game match at 5+0.05 if that is played;
   on its own it decides nothing. Expected size of the node clock arm after a speed check: about 8000 games (+-3.7), not 12800.
+* Node clock arm restarted after 30 minutes: on a slower worker games were lost on real time (worker 1: 14 error lines in 200 games), which punishes the slower
+  engine. Seeds 3000+ are discarded unread on all four workers; new setting 20 s + 0.2 s at 300 nodes/ms (same nodes, 2x the real time), seeds 5000+.

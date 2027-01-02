@@ -14,6 +14,8 @@ while time.time() - t0 + last < mins * 60:
     if "PGN" in os.environ: cmd += ["-pgnout", "file=" + os.environ["PGN"], "nodes=true", "timeleft=true"]
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=W).stdout
     m = re.findall(r"Ptnml\(0-2\): \[(\d+), (\d+), (\d+), (\d+), (\d+)\]", out)
+    for l in re.findall(r".*(?:disconnect|loses on time|illegal|stall|crash).*", out, re.I):
+        if not re.search(r"(Crashed|Timeouts): 0", l): print("  ERROR:", l.strip()[:160], flush=True)
     bad += len(re.findall(r"disconnect|loses on time|illegal|stall|crash", out, re.I))
     if not m: print("NO RESULT", out[-800:], flush=True); break
     tot = [a + int(b) for a, b in zip(tot, m[-1])]; chunk += 1; last = time.time() - t
