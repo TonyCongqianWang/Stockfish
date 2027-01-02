@@ -819,6 +819,7 @@ void Search::Worker::clear() {
                         h.fill(-553);
 
     ttMoveHistory = -40;
+    rng           = PRNG(threadIdx + 1);
 
     for (auto& to : continuationCorrectionHistory)
         for (auto& h : to)
@@ -991,8 +992,26 @@ Value Search::Worker::search(
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
-    if (!PvNode && !excludedMove && is_valid(ttData.value)
-        && ttData.depth > depth - (ttData.value <= beta))
+    //         Too shallow entries are also trusted, randomly. The trust drops with the
+    //         number of missing plies and rises with the margin between the TT value
+    //         and beta. Fail lows are wrong far more often than fail highs.
+    const int ttMissing = std::max(depth + (ttData.value > beta) - ttData.depth, 0);
+
+    const auto trust_tt = [&] {
+        // {min, max} trust / 1024, by [fail high][missing plies]
+        constexpr int Trust[2][5][2] = {
+          {{922, 1024}, {0, 256}, {0, 51}, {0, 0}, {0, 0}},
+          {{1024, 1024}, {256, 768}, {128, 384}, {64, 192}, {32, 96}}};
+
+        if (ttMissing > 4)
+            return false;
+
+        const auto [low, high] = Trust[ttData.value >= beta][ttMissing];
+        const int margin       = std::abs(ttData.value - beta);
+        return int(rng.rand<u32>() & 1023) < low + (high - low) * margin / (margin + 48);
+    };
+
+    if (!PvNode && !excludedMove && is_valid(ttData.value) && trust_tt())
     {
         // Case A: TT entry can produce a cutoff
         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
@@ -1032,7 +1051,7 @@ Value Search::Worker::search(
             }
         }
         // Case B: No cutoff, but depth was sufficient, so the bound points the wrong way.
-        else if (depth > 5)
+        else if (depth > 5 && !ttMissing)
         {
             assert(!(ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER)));
 

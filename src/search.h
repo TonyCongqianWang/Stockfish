@@ -360,6 +360,7 @@ class Worker {
     RootMoves rootMoves;
     Depth     rootDepth;
     bool      seekMate = false;
+    PRNG      rng{1};
 
     PVMoves lastIterationIdxPV;
 
