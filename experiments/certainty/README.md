@@ -200,3 +200,6 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
 * Speed on current master (`gap/speed_pairs.py`, 60 paired runs, one process): table work without cutoffs -0.05% +- 0.26%; the rule -0.8% +- 0.35%
   (v3 on the old base: -2.2 to -2.4%). Two builds of master: +0.09% +- 0.30%.
 * Clean branch `claude/confirmed-tt-cutoffs`, bench 2376022 (master 2565935), pushed after a move time check over 500 games at 5+0.05, seed 9140.
+* Move time check on current master (500 games): mean -1.1% +- 1.2%; 10/50/75/90% quantiles +2.1/-2.7/-5.7/-0.1%; game phases within 4%. Slightly less exact
+  than on the old base, not refitted. Speed in games -1.5% +- 0.6%. Score of these 500 games: 137 W 105 L 258 D, not meant as evidence (about +-16 Elo).
+  Clean branch pushed.
