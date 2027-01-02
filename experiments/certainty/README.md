@@ -150,3 +150,7 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   with a clock, 44.6% at fixed nodes.
 
 ## Round 9: retuning the stability part of time management for the confirmation rule
+* Method (`tm/`): `instrument_tm.py` logs every stopping decision and counts the clock in nodes, `walk.py` replays games from the matches with both engines on
+  the same positions and clocks, `factors.py` compares the factors at the stopping point.
+* 152 games, 4540 paired searches: the rule uses -5.9% nodes in total. Factors: stability (`reduction`) -1.9% +- 0.6%, best move changes -2.4% +- 1.2%,
+  effort -0.35% +- 0.10%, falling eval +0.6% +- 0.8%. Iterations since the last best move change: +0.61 +- 0.16, iterations +0.20 +- 0.06.
