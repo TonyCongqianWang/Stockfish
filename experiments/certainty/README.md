@@ -145,3 +145,8 @@ Whenever a TT entry would cut off but is 1-4 plies too shallow, master searches 
   If after the first block time per move in moves 1-30 is still off by more than 3%, correct the 5% once and start again on seeds 1101 and up.
   A success still needs a control, master with `totalTime * 1.05` alone, before the rule gets the credit.
 * v2 block 1 telemetry (1600 games): time per move in moves 1-30 -0.9% +- 0.7% (was -3.0% +- 1.4%), within the 3% limit, so the 5% stays and block 1 counts.
+* v2 match stopped on request at 4800 games: -3.2 +- 4.7 (`results/round8_v2_tc5.txt`), no verdict. Block 4 was cut off and not read.
+* Repeated depths (only on the clock) do not explain the gap: of the confirmations that reach the threshold, 45.7% were no deeper than the stored entry
+  with a clock, 44.6% at fixed nodes.
+
+## Round 9: retuning the stability part of time management for the confirmation rule
