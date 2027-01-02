@@ -1,1 +1,2 @@
 R10-nodeclock-4-1 [nodestime=300] nodes=20+0.2 games=1000 penta=[3, 95, 267, 133, 2] elo=12.51 +- 10.69 errors=0 t=6035s
+R10-nodeclock-1-1 [nodestime=300] nodes=20+0.2 games=1000 penta=[1, 109, 269, 121, 0] elo=3.47 +- 10.42 errors=0 t=6120s
